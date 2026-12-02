@@ -1,0 +1,10 @@
+{
+  "name": "gdekatatsya-rf",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "build": "node portal/build.mjs",
+    "preview": "node portal/preview.mjs"
+  }
+}
