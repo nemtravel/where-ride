@@ -15,13 +15,6 @@ for (const image of $$('img[data-original]')) {
   if (image.complete && !image.naturalWidth) recover();
 }
 
-function resortCount(count) {
-  const digits = count % 100;
-  const last = digits % 10;
-  const noun = digits >= 11 && digits <= 14 ? 'курортов' : last === 1 ? 'курорт' : last >= 2 && last <= 4 ? 'курорта' : 'курортов';
-  return count + ' ' + noun;
-}
-
 let setMapLocations = () => {};
 let resizeMap = () => {};
 const mapNode = $('[data-map]');
@@ -30,107 +23,124 @@ if (mapNode) {
   const panel = $('.map-selection', frame);
   const fallback = $('.map-fallback', frame);
   const tileStatus = $('[data-map-status]', frame);
-  const fallbackPins = $$('[data-map-fallback]', frame);
+  const fallbackLinks = $$('[data-map-fallback]', frame);
   const isDetail = mapNode.dataset.map === 'detail';
   let activeItems = locations;
   let leaflet;
   let markers;
+  let wantsFit = true;
+  let animationFrame;
+
   function showResort(resort) {
-    panel.replaceChildren();
     const link = document.createElement('a');
     link.href = '/gornolyzhnye/' + resort.slug;
     link.textContent = resort.name;
     const region = document.createElement('span');
-    region.textContent = resort.region;
+    region.textContent = resort.cityName || resort.region;
+    const compare = document.createElement('button');
+    compare.type = 'button';
+    compare.className = 'button light compare-button';
+    compare.dataset.compareResort = resort.slug;
+    compare.dataset.resortName = resort.name;
     const close = document.createElement('button');
     close.type = 'button';
+    close.className = 'map-selection-close';
     close.setAttribute('aria-label', 'Закрыть сведения на карте');
     close.textContent = '×';
     close.addEventListener('click', () => { panel.hidden = true; });
-    panel.append(link, region, close);
+    panel.replaceChildren(link, region, compare, close);
+    refreshCompareButton(compare);
     panel.hidden = false;
   }
-  for (const pin of fallbackPins) {
-    pin.addEventListener('click', () => {
-      const match = activeItems.find(r => r.slug === pin.dataset.mapFallback);
-      if (match) showResort(match);
-    });
-  }
+
   function fit() {
-    if (!leaflet || activeItems.length === 0) return;
+    if (!activeItems.length) return;
     if (activeItems.length === 1) {
-      leaflet.setView([activeItems[0].lat, activeItems[0].lon], isDetail ? 13 : 10);
+      const [{lat, lon}] = activeItems;
+      leaflet.setView([lat, lon], isDetail ? 14 : 11, {animate: false});
     } else {
-      leaflet.fitBounds(activeItems.map(r => [r.lat, r.lon]), { padding: [55, 75], maxZoom: 8 });
+      leaflet.fitBounds(activeItems.map(r => [r.lat, r.lon]), {padding: [38, 48], maxZoom: 10, animate: false});
     }
   }
+
   function draw() {
-    if (!leaflet) return;
     markers.clearLayers();
-    const clusters = new Map();
-    for (const r of activeItems) {
-      const key = leaflet.getZoom() <= 7 && !isDetail ? r.group : r.slug;
-      const group = clusters.get(key) || [];
-      group.push(r);
-      clusters.set(key, group);
+    const groups = [];
+    for (const resort of activeItems) {
+      const position = L.latLng(resort.lat, resort.lon);
+      const pixel = leaflet.latLngToLayerPoint(position);
+      const nearby = leaflet.getZoom() < 15 && groups.find(group => group.some(item => item.pixel.distanceTo(pixel) < 40));
+      const item = {resort, position, pixel};
+      if (nearby) nearby.push(item);
+      else groups.push([item]);
     }
-    for (const group of clusters.values()) {
-      const cluster = group.length > 1;
-      const r = group[0];
-      const label = cluster ? r.group + ': ' + resortCount(group.length) : r.name;
-      const marker = L.marker([r.lat, r.lon], { title: label, alt: label, icon: L.divIcon({
-        className: 'resort-marker',
-        html: '<span>' + (cluster ? group.length : '•') + '</span>',
+    for (const group of groups) {
+      const resort = group[0].resort;
+      const isCluster = group.length > 1;
+      const bounds = isCluster ? L.latLngBounds(group.map(item => item.position)) : null;
+      const position = bounds ? bounds.getCenter() : group[0].position;
+      const label = isCluster ? resortCount(group.length) : resort.name;
+      const marker = L.marker(position, {title: label, alt: label, icon: L.divIcon({
+        className: 'resort-marker' + (isCluster ? ' resort-cluster' : ''),
+        html: '<span>' + (isCluster ? group.length : '') + '</span>',
         iconSize: [32, 32], iconAnchor: [16, 16]
       })}).addTo(markers);
+      marker.getElement()?.setAttribute('aria-label', label);
       marker.bindTooltip(label);
       marker.on('click', () => {
-        if (cluster) {
-          leaflet.fitBounds(group.map(item => [item.lat, item.lon]), { padding:[38, 40], maxZoom:10, animate:false });
-          if (leaflet.getZoom() <= 7) leaflet.setZoom(8);
-        } else {
-          showResort(r);
-        }
+        if (!bounds) return showResort(resort);
+        const zoom = Math.min(15, Math.max(leaflet.getZoom() + 1, leaflet.getBoundsZoom(bounds, false, [64, 82])));
+        leaflet.setView(bounds.getCenter(), zoom, {animate: false});
       });
     }
   }
+
   function initializeMap() {
-    if (leaflet || !window.L || !mapNode.clientWidth || !mapNode.clientHeight) return;
-    leaflet = L.map(mapNode, {scrollWheelZoom:false, attributionControl:false, minZoom:2, maxZoom:18, zoomControl:false});
-    L.control.zoom({ position:'bottomleft' }).addTo(leaflet);
-    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, referrerPolicy:'strict-origin-when-cross-origin'});
+    if (!window.L) return;
+    leaflet = L.map(mapNode, {scrollWheelZoom: false, attributionControl: false, minZoom: 2, maxZoom: 18, zoomControl: false});
+    L.control.zoom({position: 'bottomleft', zoomInTitle: 'Увеличить масштаб', zoomOutTitle: 'Уменьшить масштаб'}).addTo(leaflet);
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin'});
     let loadedCurrentTiles = false;
     tiles.on('loading', () => { loadedCurrentTiles = false; });
     tiles.on('tileload', () => { loadedCurrentTiles = true; tileStatus.hidden = true; });
     tiles.on('load', () => { tileStatus.hidden = loadedCurrentTiles; });
     markers = L.layerGroup().addTo(leaflet);
-    leaflet.on('zoomend', draw);
-    leaflet.setView([58, 65], 3);
+    leaflet.setView([56, 61], 3);
     fit();
+    wantsFit = false;
     tiles.addTo(leaflet);
+    leaflet.on('zoomend', draw);
     draw();
     frame.classList.add('map-ready');
     fallback.hidden = true;
   }
-  setMapLocations = (next) => {
-    activeItems = next;
-    panel.hidden = true;
-    const allowed = new Set(next.map(r => r.slug));
-    for (const pin of fallbackPins) pin.hidden = !allowed.has(pin.dataset.mapFallback);
-    const count = $('#map-count');
-    if (count) count.textContent = resortCount(next.length);
-    resizeMap();
-  };
+
   resizeMap = () => {
-    requestAnimationFrame(() => {
+    cancelAnimationFrame(animationFrame);
+    animationFrame = requestAnimationFrame(() => {
       if (!mapNode.clientWidth || !mapNode.clientHeight) return;
       if (!leaflet) return initializeMap();
       leaflet.invalidateSize({pan: false});
-      fit();
+      if (wantsFit) {
+        fit();
+        wantsFit = false;
+      }
       draw();
     });
   };
-  initializeMap();
+
+  setMapLocations = next => {
+    const count = $('#map-count', frame);
+    if (count) count.textContent = resortCount(next.length);
+    if (next.length === activeItems.length && next.every((resort, index) => resort.slug === activeItems[index].slug)) return;
+    activeItems = next;
+    wantsFit = true;
+    panel.hidden = true;
+    const allowed = new Set(next.map(r => r.slug));
+    for (const link of fallbackLinks) link.closest('li').hidden = !allowed.has(link.dataset.mapFallback);
+    resizeMap();
+  };
+  resizeMap();
   new ResizeObserver(resizeMap).observe(mapNode);
 }
 
@@ -141,30 +151,36 @@ if (search) {
   const sort = $('#sort');
   const catalog = $('#catalog');
   const grid = $('#resort-grid');
-  const entries = $$('[data-card]', grid);
-  const originalIndex = new Map(entries.map((card, i) => [card.dataset.card, i]));
+  const entries = new Map($$('[data-card]', grid).map(card => [card.dataset.card, card]));
+  const showMore = $('#show-more-resorts');
+  const pageSize = 8;
+  let visibleLimit = pageSize;
   const matchText = (value) => value.toLocaleLowerCase('ru').replaceAll('ё', 'е');
   function filter() {
     const words = matchText(search.value.trim()).split(/\s+/).filter(Boolean);
     const found = locations.filter(r =>
-      words.every(word => matchText(r.name + ' ' + r.region + ' ' + r.group).includes(word)) &&
-      (!region.value || region.value === r.region || region.value === 'group:' + r.group) &&
+      words.every(word => matchText([r.name, r.region, r.group, r.cityName].join(' ')).includes(word)) &&
+      (!region.value || region.value === r.region || region.value === 'group:' + r.group || region.value === 'city:' + r.city) &&
       (!type.value || r.types.includes(type.value))
     );
-    const keys = new Set(found.map(r => r.slug));
-    for (const card of entries) card.hidden = !keys.has(card.dataset.card);
-    const stars = (element, i) => $$('.stars', element)[i].getAttribute('aria-label').charCodeAt(0);
-    const ordered = [...entries].sort((a,b) => sort.value === 'service' ? stars(b, 0) - stars(a, 0) : sort.value === 'budget' ? stars(b, 1) - stars(a, 1) :
-      originalIndex.get(a.dataset.card) - originalIndex.get(b.dataset.card));
-    for (const card of ordered) grid.append(card);
+    const ordered = [...found];
+    if (sort.value === 'service' || sort.value === 'budget') {
+      ordered.sort((a, b) => (b[sort.value] ?? 0) - (a[sort.value] ?? 0));
+    }
+    const visible = new Set(ordered.slice(0, visibleLimit).map(resort => resort.slug));
+    for (const [slug, card] of entries) card.hidden = !visible.has(slug);
+    for (const resort of ordered) grid.append(entries.get(resort.slug));
     $('#result-count').textContent = resortCount(found.length);
     $('#empty-results').hidden = found.length !== 0;
+    showMore.hidden = ordered.length <= visibleLimit;
     setMapLocations(found);
   }
-  for (const input of [search, region, type, sort]) input.addEventListener(input === search ? 'input' : 'change', filter);
+  const restart = () => { visibleLimit = pageSize; filter(); };
+  for (const input of [search, region, type, sort]) input.addEventListener(input === search ? 'input' : 'change', restart);
+  showMore.addEventListener('click', () => { visibleLimit += pageSize; filter(); });
   $('#reset-search').addEventListener('click', () => {
     search.value = ''; region.value = ''; type.value = ''; sort.value = 'default';
-    filter();
+    restart();
     search.focus();
   });
   const switchers = $$('[data-view]');
@@ -179,14 +195,14 @@ if (search) {
     type.value = '';
     region.value = 'group:' + tile.dataset.regionShortcut;
     setView('list');
-    filter();
+    restart();
   });
   $('[data-open-map]')?.addEventListener('click', () => setView('map'));
   $('[data-search-link]')?.addEventListener('click', () => {
     catalog.scrollIntoView();
-    search.focus({ preventScroll:true });
+    search.focus({preventScroll: true});
   });
-  if (search.value || region.value || type.value || sort.value !== 'default') filter();
+  restart();
 }
 
 const dialog = $('#gallery-dialog');
@@ -331,16 +347,123 @@ if (updates) {
   });
 }
 
+const comparisonStorage = 'katka-comparison';
+const compareBar = $('[data-compare-bar]');
+const compareForm = $('[data-compare-form]');
+let compared = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(comparisonStorage) || '[]');
+  if (Array.isArray(saved)) compared = saved.filter(item => /^[a-z0-9-]+$/.test(item?.slug) && typeof item.name === 'string').slice(0, 2);
+} catch {}
+
+function refreshCompareButton(button) {
+  const alreadyAdded = compared.some(resort => resort.slug === button.dataset.compareResort);
+  button.setAttribute('aria-pressed', String(alreadyAdded));
+  button.setAttribute('aria-label', (alreadyAdded ? 'Убрать из сравнения ' : 'Добавить к сравнению ') + button.dataset.resortName);
+  button.textContent = alreadyAdded ? 'В сравнении' : 'Сравнить';
+}
+
+function renderCompareBar(message) {
+  for (const button of $$('[data-compare-resort]')) refreshCompareButton(button);
+  if (!compareBar) return;
+  compareBar.hidden = !compared.length;
+  document.body.classList.toggle('has-compare-bar', compared.length > 0);
+  const text = compared.map(resort => resort.name).join(' и ');
+  $('[data-compare-selection]', compareBar).textContent = message || (compared.length === 1 ? text + ' · выберите второй курорт' : text);
+  const query = new URLSearchParams(compared.map(resort => ['kurort', resort.slug]));
+  $('[data-compare-link]', compareBar).href = '/sravnenie?' + query;
+}
+
+function saveComparison() {
+  try { localStorage.setItem(comparisonStorage, JSON.stringify(compared)); } catch {}
+  renderCompareBar();
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-compare-resort]');
+  if (!button) return;
+  const slug = button.dataset.compareResort;
+  if (compared.some(resort => resort.slug === slug)) {
+    compared = compared.filter(resort => resort.slug !== slug);
+  } else {
+    if (compared.length === 2) {
+      renderCompareBar('Выбраны два курорта. Уберите один, чтобы добавить новый.');
+      return;
+    }
+    compared.push({slug, name: button.dataset.resortName});
+  }
+  saveComparison();
+});
+
+$('[data-compare-clear]')?.addEventListener('click', () => {
+  compared = [];
+  saveComparison();
+});
+
+if (compareForm) {
+  const inputs = $$('select[name=kurort]', compareForm);
+  const status = $('.form-status', compareForm);
+  if (inputs.every(input => !input.value)) {
+    compared.forEach((resort, index) => {
+      if ([...inputs[index].options].some(option => option.value === resort.slug)) inputs[index].value = resort.slug;
+    });
+  }
+  compareForm.addEventListener('submit', event => {
+    if (inputs[0].value === inputs[1].value) {
+      event.preventDefault();
+      status.textContent = 'Выберите два разных курорта.';
+      inputs[1].focus();
+      return;
+    }
+    compared = inputs.map(input => ({slug: input.value, name: input.selectedOptions[0].textContent}));
+    saveComparison();
+  });
+}
+
+renderCompareBar();
+
 const editorForm = $('#editor-form');
 if (editorForm) {
+  const fileInput = $('#editor-file', editorForm);
+  const fileStatus = $('#editor-file-status', editorForm);
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    if (!/\.(md|txt)$/i.test(file.name) || file.size > 65536) {
+      fileStatus.textContent = 'Выберите файл .md или .txt размером до 64 КБ.';
+      fileInput.value = '';
+      return;
+    }
+    try {
+      let body = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer()).replace(/\r\n?/g, '\n').trim();
+      if (file !== fileInput.files[0]) return;
+      const titleLine = /\.md$/i.test(file.name) ? /^#\s+([^\n]+)(?:\n|$)/.exec(body) : null;
+      if (titleLine) body = body.slice(titleLine[0].length).trimStart();
+      if (!body || body.length > 15000 || /\0/.test(body)) {
+        fileStatus.textContent = 'Файл должен содержать от 1 до 15 000 знаков текста.';
+        fileInput.value = '';
+        return;
+      }
+      const title = editorForm.elements.namedItem('title');
+      const seoTitle = editorForm.elements.namedItem('seoTitle');
+      if (titleLine && !title.value) title.value = titleLine[1].trim().slice(0, 120);
+      if (titleLine && !seoTitle.value) seoTitle.value = (title.value + ' | katka').slice(0, 120);
+      editorForm.elements.namedItem('body').value = body;
+      fileStatus.textContent = 'Текст загружен из файла «' + file.name + '».';
+    } catch {
+      if (file !== fileInput.files[0]) return;
+      fileStatus.textContent = 'Не удалось прочитать файл. Сохраните его в UTF-8.';
+      fileInput.value = '';
+    }
+  });
   editorForm.addEventListener('submit', async event => {
     event.preventDefault();
     const submit = $('button[type=submit]', editorForm);
-    const status = $('.form-status', editorForm);
+    const status = $('.form-status[aria-live]', editorForm);
     submit.disabled = true;
     status.textContent = 'Публикуем страницу…';
     try {
-      const response = await fetch('/api/pages', { method:'POST', headers:{ 'Content-Type':'application/json' },
+      const response = await fetch('/api/admin/pages', { method:'POST', headers:{ 'Content-Type':'application/json' },
         body: JSON.stringify(Object.fromEntries(new FormData(editorForm))) });
       const result = await response.json();
       if (!response.ok) {
@@ -348,6 +471,7 @@ if (editorForm) {
         return;
       }
       editorForm.reset();
+      fileStatus.textContent = '';
       const link = document.createElement('a');
       link.href = result.path;
       link.textContent = 'Открыть страницу';

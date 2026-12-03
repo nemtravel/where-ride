@@ -1,4 +1,4 @@
-const knownSnowPoints = new Set(resorts.map(r => r.snowLat + ',' + r.snowLon));
+const knownSnowPoints = new Set(catalogResorts.map(r => r.snowLat + ',' + r.snowLon));
 
 async function getSnow(url) {
   const points = [...new Set((url.searchParams.get('points') || '').split(';'))].sort();

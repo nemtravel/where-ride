@@ -24,8 +24,8 @@ function pageShell({ title, description, path, active = path, image, body, map =
     (map ? '<link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/leaflet.js"></script>' : '') +
     (schema ? '<script type="application/ld+json">' + jsonMarkup(schema) + '</script>' : '') + '<script defer src="/assets/app.js?v=' + ASSET_VERSION + '"></script></head><body><a class="skip" href="#main">К содержанию</a>' +
     '<header class="site-header"><div class="wrap header-inner"><a class="brand" href="/" aria-label="' + esc(SITE_NAME) + ', главная">' + brandIcon + brandLabel + '</a><nav aria-label="Разделы портала">' + tabs +
-    '</nav><a class="header-search" href="/#catalog" data-search-link>' + icon('search') + '<span>Поиск</span></a></div></header>' +
-    '<main id="main">' + body + '</main><footer><div class="wrap footer-inner"><a class="brand" href="/">' + brandIcon + brandLabel + '</a><div>Гид по зимним курортам России</div><div class="footer-links"><a href="/foto">Источники фото</a><a href="/redaktsiya">Редакция</a></div></div></footer></body></html>';
+    '</nav><a class="header-search" href="/#catalog" data-search-link aria-label="Поиск по каталогу">' + icon('search') + '<span>Поиск</span></a></div></header>' +
+    '<main id="main">' + body + '</main><footer><div class="wrap footer-inner"><a class="brand" href="/">' + brandIcon + brandLabel + '</a><div>Гид по зимним курортам России</div><div class="footer-links"><a href="/foto">Источники фото</a></div></div></footer>' + (path === '/admin' ? '' : compareBar()) + '</body></html>';
 }
 
 function imageTag(photo, { eager = false, className = '' } = {}) {
@@ -40,20 +40,27 @@ function ratingRows(r) {
   return starRow('Уровень сервиса', r.service) + starRow('Доступность цен', r.budget);
 }
 
-function resortCard(r) {
-  return '<article class="card resort-card" data-card="' + r.slug + '"><a href="' + resortPath(r.slug) + '" class="card-photo" tabindex="-1" aria-hidden="true">' + imageTag(r.photo) +
-    '<span class="photo-tag">' + esc(r.tag) + '</span></a><div class="card-body"><div class="location">' + icon('pin', 14) + esc(r.region) + '</div><h3><a href="' + resortPath(r.slug) + '">' + esc(r.name) +
-    '</a></h3><p>' + esc(r.summary) + '</p><div class="ratings">' + ratingRows(r) + '</div></div></article>';
+function resortCard(r, {showCity = true} = {}) {
+  const picture = r.photo ? '<a href="' + resortPath(r.slug) + '" class="card-photo" tabindex="-1" aria-hidden="true">' + imageTag(r.photo) +
+    '<span class="photo-tag">' + esc(r.tag) + '</span></a>' : '';
+  const position = r.city ? (showCity ? r.cityName + ' · ' : '') + distanceLabel(r) : r.region;
+  const facts = r.city ? '<div class="chips">' + r.features.slice(0, 3).map(feature => '<span>' + esc(feature) + '</span>').join('') + '</div>' :
+    '<div class="ratings">' + ratingRows(r) + '</div>';
+  return '<article class="card resort-card' + (r.city ? ' local-resort-card' : '') + '" data-card="' + r.slug + '">' + picture +
+    '<div class="card-body"><div class="location">' + icon('pin', 14) + esc(position) + '</div><h3><a href="' + resortPath(r.slug) + '">' + esc(r.name) +
+    '</a></h3><p>' + esc(r.summary) + '</p>' + facts + compareButton(r) + '</div></article>';
 }
 
 function mapBlock(items, single = false) {
   const centerUrl = single ? osmLink(items[0]) : 'https://www.openstreetmap.org/#map=3/58/64';
-  const fallbackMarkers = items.map((r) => '<button class="fallback-pin" type="button" data-map-fallback="' + r.slug + '" title="' + esc(r.name) + '" aria-label="' + esc(r.name) + '">' + icon('pin', 16) + '</button>').join('');
-  return '<div class="map-frame' + (single ? ' map-single' : '') + '"><div class="map-fallback">' + fallbackMarkers + '</div><div class="leaflet-target" data-map="' + (single ? 'detail' : 'catalog') +
-    '" aria-label="' + (single ? 'Карта курорта' : 'Карта горнолыжных курортов России') + '"></div><div class="map-overlay"><strong>' + (single ? esc(items[0].place) : 'Курорты на карте') +
-    '</strong>' + (single ? '' : '<span id="map-count">' + items.length + ' курортов</span>') + '<span data-map-status hidden>Подложка временно недоступна</span></div>' +
+  const fallbackLinks = items.map(r => '<li><a href="' + osmLink(r) + '" data-map-fallback="' + r.slug + '" target="_blank" rel="noopener">' + esc(r.name) + '</a></li>').join('');
+  const title = single ? esc(items[0].place) : 'Курорты на карте';
+  return '<div class="map-frame"><div class="map-fallback"><p>Координаты курортов</p><ul>' + fallbackLinks + '</ul></div><div class="leaflet-target" data-map="' + (single ? 'detail' : 'catalog') +
+    '" aria-label="' + (single ? 'Карта курорта' : 'Карта горнолыжных курортов России') + '"></div><div class="map-overlay"><strong>' + title +
+    '</strong>' + (single ? '' : '<span id="map-count">' + resortCount(items.length) + '</span>') + '<span data-map-status hidden>Подложка временно недоступна</span></div>' +
     '<div class="map-attribution"><a href="' + centerUrl + '" target="_blank" rel="noopener">Открыть карту</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div><div class="map-selection" hidden></div></div>' +
-    '<script type="application/json" id="map-data">' + jsonMarkup(items.map(({slug, name, lat, lon, region, group, types}) => ({slug, name, lat, lon, region, group, types}))) + '</script>';
+    '<script type="application/json" id="map-data">' + jsonMarkup(items.map(({slug, name, lat, lon, region, group, types, city, cityName, service, budget}) =>
+      ({slug, name, lat, lon, region, group, types, city, cityName, service, budget}))) + '</script>';
 }
 
 function osmLink(r) {
@@ -112,22 +119,22 @@ const homeDescription = 'Где кататься на лыжах и сноубо
 function home(allArticles) {
   const groups = ['Кавказ', 'Сибирь', 'Северо-Запад'];
   const options = ['Лыжи', 'Сноуборд', 'Для начинающих', 'Вечернее катание'];
-  const body = '<section class="hero"><div class="hero-media">' + imageTag(heroPhoto, { eager: true }) + '</div><div class="hero-shade"></div><div class="wrap hero-inner"><div class="hero-brand">' + esc(SITE_NAME) + '</div><h1>Горнолыжные<br>курорты России</h1><div class="hero-bottom"><p>Выберите, где кататься этой зимой. Сравните курорты на карте и узнайте, что со снегом.</p><div class="hero-actions"><a class="button primary" href="#catalog">' +
+  const body = '<section class="hero"><div class="hero-media">' + imageTag(heroPhoto, { eager: true }) + '</div><div class="hero-shade"></div><div class="wrap hero-inner"><h1 class="hero-brand">' + esc(SITE_NAME) + '</h1><p class="hero-title">Горнолыжные курорты России</p><div class="hero-bottom"><p>Выберите, где кататься этой зимой. Сравните курорты на карте и узнайте, что со снегом.</p><div class="hero-actions"><a class="button primary" href="#catalog">' +
     icon('mountain', 19) + 'Выбрать курорт</a><a class="button glass" href="#catalog" data-open-map>' + icon('map', 18) + 'Карта курортов</a></div></div><a class="hero-caption" href="' + resortPath('dombay') + '">' + icon('pin', 14) +
     '<span>Домбай, Карачаево-Черкесия</span></a></div></section>' + regionStrip(groups) +
     '<section class="wrap catalog section" id="catalog"><div class="section-head catalog-heading"><div><h2>Куда поехать кататься</h2><p>Сравните курорты по регионам, сервису и доступности цен.</p></div><div class="view-switch" aria-label="Вид каталога"><button type="button" data-view="list" aria-pressed="true">' + icon('grid', 16) +
     'Каталог</button><button type="button" data-view="map" aria-pressed="false">' + icon('map', 16) + 'Карта</button></div></div><div class="filter-row"><label class="search-field">' + icon('search', 20) +
-    '<input id="resort-search" type="search" placeholder="Название курорта или регион" aria-label="Поиск по названию курорта или региону" maxlength="100"></label><label class="select-field"><span class="sr-only">Регион</span>' +
+    '<input id="resort-search" type="search" placeholder="Курорт, город или регион" aria-label="Поиск по курорту, городу или региону" maxlength="100"></label><label class="select-field"><span class="sr-only">Регион</span>' +
     '<select id="region-filter"><option value="">Все регионы</option>' + groups.map((group) => '<optgroup label="' + group + '"><option value="group:' + group + '">Весь регион · ' + group + '</option>' + [...new Set(resorts.filter(r => r.group === group).map(r => r.region))].map(region => '<option>' + esc(region) + '</option>').join('') + '</optgroup>').join('') +
-    '</select></label><label class="select-field"><span class="sr-only">Вид катания</span><select id="type-filter"><option value="">Всё катание</option>' + options.map(option => '<option>' + option + '</option>').join('') +
-    '</select></label></div><div class="catalog-layout"><div class="results" id="resort-results"><div class="results-meta"><span id="result-count" aria-live="polite">' + resorts.length +
-    ' курортов</span><label class="sort"><span class="sr-only">Сортировка курортов</span><select id="sort"><option value="default">По умолчанию</option><option value="service">По уровню сервиса</option><option value="budget">По доступности цен</option></select></label></div><div class="resort-grid" id="resort-grid">' +
-    resorts.map(resortCard).join('') + '</div><div class="empty" id="empty-results" hidden><h3>Курорты не найдены</h3><p>Попробуйте другое название или измените фильтры.</p><button class="button light" id="reset-search" type="button">Сбросить фильтры</button></div></div><aside class="catalog-map">' +
-    mapBlock(resorts) + '</aside></div><details class="rating-note"><summary>Как читать оценки</summary><p>Звёзды — ориентиры для сравнения в каталоге. В сервисе учитываются выбор жилья, прокат, школы и инфраструктура. Чем больше звёзд доступности, тем проще собрать бюджетную поездку. Перед покупкой сверяйте цены с курортом.</p></details></section>' +
+    '<optgroup label="Катка в больших городах"><option value="group:Рядом с городами">Все склоны около городов</option>' + cities.filter(city => city.resort).map(city => '<option value="city:' + city.slug + '">' + esc(city.name) + '</option>').join('') + '</optgroup></select></label><label class="select-field"><span class="sr-only">Вид катания</span><select id="type-filter"><option value="">Всё катание</option>' + options.map(option => '<option>' + option + '</option>').join('') +
+    '</select></label></div><div class="catalog-layout"><div class="results" id="resort-results"><div class="results-meta"><span id="result-count" aria-live="polite">' + resortCount(catalogResorts.length) +
+    '</span><label class="sort"><span class="sr-only">Сортировка курортов</span><select id="sort"><option value="default">По умолчанию</option><option value="service">По уровню сервиса</option><option value="budget">По доступности цен</option></select></label></div><div class="resort-grid" id="resort-grid">' +
+    catalogResorts.map(r => resortCard(r)).join('') + '</div><button hidden id="show-more-resorts" class="button light show-more" type="button">Показать ещё курорты</button><div class="empty" id="empty-results" hidden><h3>Курорты не найдены</h3><p>Попробуйте другое название или измените фильтры.</p><button class="button light" id="reset-search" type="button">Сбросить фильтры</button></div></div><aside class="catalog-map">' +
+    mapBlock(catalogResorts) + '</aside></div><details class="rating-note"><summary>Как читать оценки</summary><p>Звёзды — ориентиры для сравнения в каталоге. В сервисе учитываются выбор жилья, прокат, школы и инфраструктура. Чем больше звёзд доступности, тем проще собрать бюджетную поездку. Перед покупкой сверяйте цены с курортом.</p></details></section>' +
     updatesSection(null, allArticles) + recentSection('Последние новости', allArticles.filter(a => a.kind === 'news'), '/novosti') + recentSection('Советы для поездки', allArticles.filter(a => a.kind === 'guide'), '/zhurnal');
   return pageShell({ title: homeTitle, description: homeDescription, path: '/', body, map: true, schema: {
     '@context':'https://schema.org', '@type':'ItemList', name:'Горнолыжные курорты России',
-    itemListElement: resorts.map((r, i) => ({'@type':'ListItem', position: i + 1, url: SITE_URL + resortPath(r.slug), name:r.name}))
+    itemListElement: catalogResorts.map((r, i) => ({'@type':'ListItem', position: i + 1, url: SITE_URL + resortPath(r.slug), name:r.name}))
   }});
 }
 
@@ -159,7 +166,7 @@ function resortDetail(r, allArticles) {
     '</section><section><div class="section-head"><h2>Советы для поездки</h2><a class="text-link" href="/zhurnal">Все статьи</a></div><div class="related">' +
     (relatedGuides.length ? relatedGuides : guides.slice(0, 2)).map(articleCard).join('') + '</div></section></div><aside class="detail-aside"><div class="card aside-card"><h2>Коротко о курорте</h2><p class="location">' +
     icon('pin') + esc(r.place) + '</p><div class="ratings">' + ratingRows(r) + '</div><a class="button primary" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + (r.slug === 'dombay' ? 'Справочник курорта' : 'Сайт курорта') +
-    '</a><a class="text-link" href="' + osmLink(r) + '" target="_blank" rel="noopener">Открыть в OpenStreetMap</a></div></aside></div></div>' +
+    '</a><a class="text-link" href="' + osmLink(r) + '" target="_blank" rel="noopener">Открыть в OpenStreetMap</a>' + compareButton(r) + '</div></aside></div></div>' +
     '<dialog id="gallery-dialog"><button class="dialog-close" type="button" aria-label="Закрыть фотографию">×</button><figure><img alt=""><figcaption></figcaption></figure></dialog>';
   return pageShell({ title, description, image:r.photo, path:resortPath(r.slug), active:'/', body, map:true, schema:{
     '@context':'https://schema.org', '@type':'SkiResort', name:r.name, description, url:SITE_URL+resortPath(r.slug),
@@ -182,7 +189,7 @@ function articlesIndex(kind, allArticles) {
 }
 function articleDetail(item) {
   const meta = sectionMeta[item.kind];
-  const r = resorts.find(r => r.slug === item.resort);
+  const r = catalogResorts.find(r => r.slug === item.resort);
   const image = item.image || r?.photo || heroPhoto;
   const blocks = parseBody(item.body).map(({level,text}) => '<' + (level ? 'h' + level : 'p') + '>' + esc(text) + '</' + (level ? 'h' + level : 'p') + '>').join('');
   const body = '<div class="wrap detail"><div class="reader">' + crumb(item.kind === 'news' ? 'Новости' : 'Журнал', item.title, meta.path) + '<article class="prose text-article"><div class="location"><time datetime="' + item.date + '">' +
@@ -213,16 +220,16 @@ function creditsPage() {
     '<section class="wrap section"><ul class="credit-list">' + images.map(img => '<li><a href="' + esc(img.credit) + '" target="_blank" rel="noopener">' + esc(img.alt) + '</a> · ' + esc(img.author + ' · ' + img.license) + '</li>').join('') + '</ul></section>' });
 }
 
-function editorPage(allowed) {
+function editorPage() {
   const heading = sectionHeader('Редакция', 'Публикация новостей и статей с отдельным адресом и SEO-полями.');
-  const form = !allowed ? '<div class="notice">Для публикации войдите в аккаунт владельца сайта. <a href="/signin-with-chatgpt?return_to=%2Fredaktsiya" target="_top">Войти через ChatGPT</a></div>' :
-    '<form class="editor-form card" id="editor-form"><label>Раздел<select name="kind"><option value="guide">Журнал</option><option value="news">Новости</option></select></label>' +
-    '<label>Заголовок страницы (H1)<input name="title" required maxlength="120"></label><label>Адрес страницы<input name="slug" required maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="kak-vybrat-kurort"><small>Строчные латинские буквы, цифры и дефисы.</small></label>' +
+  const form =
+    '<form class="editor-form card" id="editor-form" method="post" action="/api/admin/pages"><label>Раздел<select name="kind"><option value="guide">Журнал</option><option value="news">Новости</option></select></label>' +
+    '<label>Заголовок страницы (H1)<input name="title" required maxlength="120"></label><label>Адрес страницы<input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="kak-vybrat-kurort"><small>Строчные латинские буквы, цифры и дефисы.</small></label>' +
     '<label>SEO title<input name="seoTitle" required maxlength="120"></label><label>SEO description<textarea name="description" required maxlength="220" rows="2"></textarea></label>' +
-    '<label>Курорт<select name="resort"><option value="">Без привязки</option>' + resorts.map(r => '<option value="' + r.slug + '">' + esc(r.name) + '</option>').join('') +
-    '</select></label><label>Ссылка на источник (если есть)<input type="url" name="source" placeholder="https://"></label><label>Текст материала<textarea name="body" required rows="12" maxlength="15000" placeholder="## Первый раздел&#10;Текст раздела.&#10;&#10;### Подраздел&#10;Текст подраздела."></textarea><small>Пишите ## для H2 и ### для H3. Подраздел H3 должен идти внутри раздела H2. Пустая строка начинает новый абзац.</small></label>' +
+    '<label>Курорт<select name="resort"><option value="">Без привязки</option>' + catalogResorts.map(r => '<option value="' + r.slug + '">' + esc(r.name) + '</option>').join('') +
+    '</select></label><label>Ссылка на источник (если есть)<input type="url" name="source" placeholder="https://"></label><label>Загрузить текст из файла<input type="file" id="editor-file" accept=".md,.txt,text/markdown,text/plain"><small>Файл .md или .txt в UTF-8. До 64 КБ и 15 000 знаков. Текст появится ниже.</small></label><p class="form-status" id="editor-file-status" role="status"></p><label>Текст материала<textarea name="body" required rows="12" maxlength="15000" placeholder="## Первый раздел&#10;Текст раздела.&#10;&#10;### Подраздел&#10;Текст подраздела."></textarea><small>Для заголовков используйте ## и ###. Пустая строка начинает новый абзац.</small></label>' +
     '<button class="button primary" type="submit">Опубликовать страницу</button><p class="form-status" role="status" aria-live="polite"></p></form>';
-  return pageShell({title:'Редакция' + seoSuffix, description:'Редактор публикаций портала «' + SITE_NAME + '».', path:'/redaktsiya', robots:'noindex, nofollow', body:heading+'<section class="wrap section editor-wrap"><h2>Новая публикация</h2>'+form+'</section>'});
+  return pageShell({title:'Редакция' + seoSuffix, description:'Редактор публикаций портала «' + SITE_NAME + '».', path:'/admin', robots:'noindex, nofollow', body:heading+'<section class="wrap section editor-wrap"><h2>Новая публикация</h2>'+form+'</section>'});
 }
 
 function notFound() {
