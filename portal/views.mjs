@@ -9,8 +9,7 @@ const icons = {
 };
 const icon = (name, size = 17) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
 const esc = (s = '') => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const [brandWord, brandZone] = SITE_NAME.split('.');
-const brandLabel = '<span>' + esc(brandWord) + '<span class="brand-dot">.</span>' + esc(brandZone) + '</span>';
+const brandLabel = '<span>' + esc(SITE_NAME) + '</span>';
 const seoSuffix = ' | ' + SITE_NAME;
 const jsonMarkup = (data) => JSON.stringify(data).replaceAll('<', '\\u003c');
 
