@@ -204,8 +204,8 @@ footer { background: var(--ink); color: #f2f4ef; }
 .update-controls button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0 0 .11em; border: 1px solid var(--ink); background: white; font-size: 1.8rem; line-height: 1; }
 .update-controls button:hover:not(:disabled) { background: var(--accent); }
 .update-controls button:disabled { opacity: .35; cursor: default; }
-.update-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, calc((100% - 2rem) / 3)); gap: 1rem; padding: 2px 2px .7rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; }
-.resort-updates .update-track { grid-auto-columns: minmax(0, calc((100% - 1rem) / 2)); }
+.update-track { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 2rem) / 3); gap: 1rem; padding: 2px 2px .7rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; }
+.resort-updates .update-track { grid-auto-columns: calc((100% - 1rem) / 2); }
 .update-card { display: grid; grid-template-rows: auto 1fr auto; gap: .65rem; padding: 1rem; min-height: 9.5rem; border: 1px solid var(--line); border-top: 3px solid var(--accent); background: white; scroll-snap-align: start; }
 .update-card h3 { font: 750 1.25rem/1.2 var(--display); overflow-wrap: anywhere; }
 .update-card h3 a:hover { text-decoration: underline; text-underline-offset: .15em; }
@@ -215,7 +215,7 @@ footer { background: var(--ink); color: #f2f4ef; }
 .forum-thread p { margin-top: .35rem; }
 
 @media (max-width: 760px) {
-  .update-track, .resort-updates .update-track { grid-auto-columns: minmax(0, min(84%, 23rem)); }
+  .update-track, .resort-updates .update-track { grid-auto-columns: min(84%, 23rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   .update-track { scroll-behavior: auto; }
