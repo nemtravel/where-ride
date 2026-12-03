@@ -5,7 +5,9 @@ const resortChannels = {
   'bolshoy-vudyavr': 'bigwood_resort',
   'elbrus': 'elbrusresort',
   'dombay': 'dombai_kd',
-  'manzherok': 'manzherok_resort'
+  'manzherok': 'manzherok_resort',
+  'krasnaya-polyana': 'kp_resort',
+  'gazprom-polyana': 'gazprom_resort'
 };
 
 const forumThreads = {
@@ -98,7 +100,7 @@ async function getResortUpdates(url) {
   const slug = url.searchParams.get('resort');
   const selected = slug === null ? resorts : resorts.filter(resort => resort.slug === slug);
   if (!selected.length) return json({error: 'Неизвестный курорт.'}, 404);
-  const feeds = await Promise.all(selected.map(loadResortChannel));
-  const items = (slug === null ? feeds.flatMap(feed => feed.slice(0, 1)) : feeds[0]).sort((a, b) => b.date.localeCompare(a.date));
+  const feeds = await Promise.all(selected.filter(resort => resortChannels[resort.slug]).map(loadResortChannel));
+  const items = (slug === null ? feeds.flatMap(feed => feed.slice(0, 1)) : (feeds[0] ?? [])).sort((a, b) => b.date.localeCompare(a.date));
   return json({items}, 200, {'Cache-Control': 'public, max-age=' + (items.length ? 600 : 120)});
 }

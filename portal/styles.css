@@ -127,9 +127,17 @@ select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmln
 .map-picker select { width: 100%; max-width: 13rem; min-height: 36px; border: 1px solid var(--line); background-color: white; padding: .3rem 2rem .3rem .5rem; font-size: .9rem; }
 .map-attribution { position: absolute; z-index: 700; bottom: 0; right: 0; background: #ffffffeb; color: #29435b; font-size: .78rem; padding: .12rem .45rem; }
 .map-attribution a { text-decoration: underline; }
-.resort-marker { display: grid; place-items: center; border-radius: 50%; }
-.resort-marker span { width: 12px; height: 12px; border: 2px solid white; border-radius: 50%; background: #456800; box-shadow: 0 1px 5px #1424348a; }
-.resort-marker:hover span, .resort-marker:focus-visible span { width: 16px; height: 16px; background: var(--accent); border-color: var(--ink); }
+.resort-marker { --pin-x: 0px; --pin-y: -20px; --pin-line: 20px; --pin-angle: -90deg; }
+.resort-marker-offscreen { visibility: hidden; }
+.resort-marker::before, .resort-marker::after { content: ''; position: absolute; top: 50%; left: 50%; pointer-events: none; }
+.resort-marker::before { width: var(--pin-line); height: 2px; background: #294f24; box-shadow: 0 0 1px 1px #fffd; transform-origin: left center; transform: translateY(-50%) rotate(var(--pin-angle)); }
+.resort-marker::after { width: 7px; height: 7px; border: 1px solid white; border-radius: 50%; background: #294f24; transform: translate(-50%, -50%); }
+.resort-marker-label { position: absolute; z-index: 1; left: calc(50% + var(--pin-x)); top: calc(50% + var(--pin-y)); transform: translate(-50%, -50%); width: 34px; height: 25px; display: grid; place-items: center; border: 1px solid white; border-radius: 6px; background: #173a24; box-shadow: 0 1px 5px #152b1fa0; color: #e8fa96; font: 850 13px/1 var(--display); letter-spacing: .015em; }
+.resort-marker-dot-only .resort-marker-label { visibility: hidden; }
+@media (max-width: 600px) {
+  .resort-marker-label { width: 30px; }
+}
+.resort-marker:hover .resort-marker-label, .resort-marker:focus-visible .resort-marker-label { background: var(--accent); color: var(--ink); border-color: var(--ink); outline: 1px solid white; }
 .map-selection { position: absolute; z-index: 610; left: 3.2rem; bottom: 1.5rem; background: white; box-shadow: 0 4px 18px #20375030; border-radius: 9px; display: grid; max-width: calc(100% - 4.3rem); padding: .7rem 2.5rem .7rem 1rem; line-height: 1.25; }
 .map-selection a { font-weight: 750; text-decoration: underline; }
 .map-selection span { font-size: .8rem; color: var(--muted); }

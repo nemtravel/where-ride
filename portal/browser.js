@@ -21,6 +21,7 @@ const mapNode = $('[data-map]');
 if (mapNode) {
   const frame = mapNode.closest('.map-frame');
   const panel = $('.map-selection', frame);
+  const overlay = $('.map-overlay', frame);
   const fallback = $('.map-fallback', frame);
   const tileStatus = $('[data-map-status]', frame);
   const picker = $('[data-map-picker]', frame);
@@ -30,6 +31,58 @@ if (mapNode) {
   let activeItems = locations;
   let leaflet;
   let markers;
+  let pins = [];
+  const badgeOffsets = [[0, -20]];
+  for (let y = -216; y <= 216; y += 9) {
+    for (let x = -216; x <= 216; x += 9) {
+      const length = Math.hypot(x, y);
+      if (length >= 18 && length <= 216) badgeOffsets.push([x, y]);
+    }
+  }
+  badgeOffsets.sort(([ax, ay], [bx, by]) => Math.hypot(ax, ay + 20) - Math.hypot(bx, by + 20));
+
+  function layoutPins() {
+    const size = leaflet.getSize();
+    const mapBounds = mapNode.getBoundingClientRect();
+    const header = overlay.getBoundingClientRect();
+    const badge = mapNode.querySelector('.resort-marker-label');
+    if (!badge) return;
+    const {width, height} = badge.getBoundingClientRect();
+    const gap = size.x < 400 ? 1 : 2;
+    const occupied = [{
+      left: header.left - mapBounds.left - 4, right: header.right - mapBounds.left + 4,
+      top: header.top - mapBounds.top - 4, bottom: header.bottom - mapBounds.top + 4
+    }];
+    const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    for (const pin of pins) {
+      const element = pin.getElement();
+      if (!element) continue;
+      const point = leaflet.latLngToContainerPoint(pin.getLatLng());
+      if (point.x < 0 || point.y < 0 || point.x > size.x || point.y > size.y) {
+        element.classList.add('resort-marker-offscreen');
+        continue;
+      }
+      element.classList.remove('resort-marker-offscreen');
+      let offset;
+      for (const candidate of badgeOffsets) {
+        const [dx, dy] = candidate;
+        const left = point.x + dx - width / 2 - gap;
+        const top = point.y + dy - height / 2 - gap;
+        const box = {left, top, right: left + width + 2 * gap, bottom: top + height + 2 * gap};
+        if (box.left < 2 || box.top < 2 || box.right > size.x - 2 || box.bottom > size.y - 2) continue;
+        if (occupied.some(other => intersects(box, other))) continue;
+        occupied.push(box);
+        offset = candidate;
+        break;
+      }
+      element.classList.toggle('resort-marker-dot-only', !offset);
+      const [dx, dy] = offset || [0, 0];
+      element.style.setProperty('--pin-x', dx + 'px');
+      element.style.setProperty('--pin-y', dy + 'px');
+      element.style.setProperty('--pin-line', Math.hypot(dx, dy) + 'px');
+      element.style.setProperty('--pin-angle', Math.atan2(dy, dx) + 'rad');
+    }
+  }
   let wantsFit = true;
   let animationFrame;
 
@@ -73,15 +126,16 @@ if (mapNode) {
 
   function draw() {
     markers.clearLayers();
+    pins = [];
     for (const resort of activeItems) {
       const pin = L.marker([resort.lat, resort.lon], {
         title: resort.name,
         riseOnHover: true,
         icon: L.divIcon({
           className: 'resort-marker',
-          html: '<span aria-hidden="true"></span>',
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
+          html: '<span class="resort-marker-label" aria-hidden="true">' + resort.initials + '</span>',
+          iconSize: [10, 10],
+          iconAnchor: [5, 5]
         })
       }).addTo(markers);
       const element = pin.getElement();
@@ -89,7 +143,9 @@ if (mapNode) {
       element?.setAttribute('data-map-resort', resort.slug);
       pin.bindTooltip(resort.name);
       pin.on('click', () => showResort(resort));
+      pins.push(pin);
     }
+    layoutPins();
   }
 
   picker?.addEventListener('change', () => {
@@ -117,8 +173,9 @@ if (mapNode) {
     fit();
     wantsFit = false;
     tiles.addTo(leaflet);
-    draw();
     if (pickerLabel) pickerLabel.hidden = !activeItems.length;
+    draw();
+    leaflet.on('moveend', layoutPins);
     frame.classList.add('map-ready');
     fallback.hidden = true;
   }
@@ -133,6 +190,8 @@ if (mapNode) {
         fit();
         wantsFit = false;
         draw();
+      } else {
+        layoutPins();
       }
     });
   };
@@ -172,7 +231,7 @@ if (search) {
   function filter() {
     const words = matchText(search.value.trim()).split(/\s+/).filter(Boolean);
     const found = locations.filter(r =>
-      words.every(word => matchText([r.name, r.region, r.group, r.cityName].join(' ')).includes(word)) &&
+      words.every(word => matchText([r.name, r.place, r.region, r.group, r.cityName].join(' ')).includes(word)) &&
       (!region.value || region.value === r.region || region.value === 'group:' + r.group || region.value === 'city:' + r.city) &&
       (!type.value || r.types.includes(type.value))
     );
@@ -242,8 +301,7 @@ if (snowBlocks.length) {
   };
   const decimals = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 1});
   const degrees = value => String(Math.round(value)).replace(/^-/, '−') + ' °C';
-  const points = [...new Set(snowBlocks.map(block => block.dataset.snow))];
-  async function loadWeather() {
+  async function loadWeather(points) {
     try {
       const response = await fetch(weatherForecastUrl(points), {signal: AbortSignal.timeout(6500)});
       if (!response.ok) throw new Error('Open-Meteo ' + response.status);
@@ -257,7 +315,13 @@ if (snowBlocks.length) {
     if (!response.ok) throw new Error('weather temporarily unavailable');
     return response.json();
   }
-  loadWeather().then(data => {
+  const points = [...new Set(snowBlocks.map(block => block.dataset.snow))];
+  const batches = [];
+  for (let start = 0; start < points.length; start += weatherBatchSize) {
+    batches.push(points.slice(start, start + weatherBatchSize));
+  }
+  Promise.allSettled(batches.map(loadWeather)).then(results => {
+    const data = Object.assign({}, ...results.filter(result => result.status === 'fulfilled').map(result => result.value));
     for (const block of snowBlocks) {
       const value = data[block.dataset.snow];
       const status = $('[data-condition]', block);

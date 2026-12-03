@@ -2,7 +2,7 @@ const knownSnowPoints = new Set(catalogResorts.map(r => r.snowLat + ',' + r.snow
 
 async function getSnow(url) {
   const points = [...new Set((url.searchParams.get('points') || '').split(';'))].sort();
-  if (points.length > resorts.length || points.some(point => !knownSnowPoints.has(point))) {
+  if (points.length > weatherBatchSize || points.some(point => !knownSnowPoints.has(point))) {
     return json({error: 'Неизвестный курорт.'}, 400);
   }
   try {

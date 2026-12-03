@@ -1,3 +1,5 @@
+const weatherBatchSize = 8;
+
 function weatherForecastUrl(points) {
   const coordinates = points.map(point => point.split(','));
   const query = new URLSearchParams({
