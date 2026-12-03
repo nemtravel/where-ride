@@ -1,5 +1,4 @@
 const stockArticles = [...news, ...guides];
-const knownSnowPoints = new Set(resorts.map(r => r.snowLat + ',' + r.snowLon));
 const textHeaders = { 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'strict-origin-when-cross-origin' };
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {status, headers: {...textHeaders, 'Content-Type':'application/json; charset=utf-8', ...headers}});
 const html = (markup, status = 200) => new Response(markup, {status, headers: {...textHeaders, 'Content-Type':'text/html; charset=utf-8'}});
@@ -70,37 +69,6 @@ async function publish(request, env) {
   return json({path:articlePath(item)}, 201);
 }
 
-async function getSnow(url) {
-  const points = [...new Set((url.searchParams.get('points') || '').split(';'))];
-  if (!points.length || points.length > resorts.length || points.some(point => !knownSnowPoints.has(point))) {
-    return json({error:'Неизвестный курорт.'}, 400);
-  }
-  const query = new URLSearchParams({
-    latitude: points.map(point => point.split(',')[0]).join(','),
-    longitude: points.map(point => point.split(',')[1]).join(','),
-    hourly:'snow_depth', forecast_days:'2', timezone:'GMT', timeformat:'unixtime'
-  });
-  try {
-    const remote = await fetch('https://api.open-meteo.com/v1/forecast?' + query, {
-      signal:AbortSignal.timeout(6500), cf:{cacheTtl:1200, cacheEverything:true}
-    });
-    if (!remote.ok) throw new Error('upstream ' + remote.status);
-    const data = await remote.json();
-    const forecasts = Array.isArray(data) ? data : [data];
-    const now = Math.floor(Date.now()/3600000)*3600;
-    const values = {};
-    for (const [i, point] of points.entries()) {
-      const hourly = forecasts[i]?.hourly;
-      const index = hourly?.time?.indexOf(now) ?? -1;
-      const meters = index >= 0 ? hourly?.snow_depth?.[index] : null;
-      if (Number.isFinite(meters) && meters >= 0) values[point] = {depth:Math.round(meters*100), time:new Date(hourly.time[index]*1000).toISOString()};
-    }
-    return json(values, 200, {'Cache-Control':'public, max-age=900'});
-  } catch {
-    return json({error:'Данные о снеге сейчас недоступны.'}, 503);
-  }
-}
-
 async function sitemap(env) {
   const published = await listArticles(env);
   const rows = [...topPages.map(item => ({path:item.path})), ...resorts.map(r => ({path:resortPath(r.slug)})), ...published.map(item => ({path:articlePath(item), date:item.date}))];
@@ -114,6 +82,8 @@ const assetReply = (data,type) => plain(data,type,{'Cache-Control':'public, max-
 const assets = {
   '/assets/styles.css':[ASSET_CSS,'text/css'],
   '/assets/app.js':[ASSET_JS,'application/javascript'],
+  '/assets/leaflet.css':[LEAFLET_CSS,'text/css'],
+  '/assets/leaflet.js':[LEAFLET_JS,'application/javascript'],
   '/assets/icon.svg':[ASSET_ICON,'image/svg+xml']
 };
 
@@ -125,6 +95,7 @@ async function siteFetch(request, env) {
   if (path !== '/' && path.endsWith('/')) return Response.redirect(url.origin + path.replace(/\/+$/, '') + url.search, 308);
   if (Object.hasOwn(assets,path)) return assetReply(...assets[path]);
   if (path === '/api/snow') return getSnow(url);
+  if (path === '/api/updates') return getResortUpdates(url);
   if (path === '/sitemap.xml') return sitemap(env);
   if (path === '/robots.txt') return plain('User-agent: *\nAllow: /\nDisallow: /redaktsiya\nDisallow: /api/\nSitemap: '+SITE_URL+'/sitemap.xml\n');
   if (path === '/foto') return html(creditsPage());

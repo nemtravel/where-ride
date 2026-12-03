@@ -21,7 +21,7 @@ function pageShell({ title, description, path, active = path, image, body, map =
     '"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="' + esc(SITE_NAME) + '"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(description) +
     '"><meta property="og:url" content="' + esc(canonical) + '"><meta property="og:image" content="' + esc((image || heroPhoto).original) + '"><meta name="twitter:card" content="summary_large_image">' +
     (robots ? '<meta name="robots" content="' + esc(robots) + '">' : '') + '<link rel="icon" href="/assets/icon.svg"><link rel="preconnect" href="https://thumb.wikimedia.org"><link rel="stylesheet" href="/assets/styles.css">' +
-    (map ? '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQ3ynT7KfGF4CG5E3H5iOmMmp+p6T6U=" crossorigin=""><script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>' : '') +
+    (map ? '<link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/leaflet.js"></script>' : '') +
     (schema ? '<script type="application/ld+json">' + jsonMarkup(schema) + '</script>' : '') + '<script defer src="/assets/app.js"></script></head><body><a class="skip" href="#main">К содержанию</a>' +
     '<header class="site-header"><div class="wrap header-inner"><a class="brand" href="/" aria-label="' + esc(SITE_NAME) + ', главная">' + brandIcon + brandLabel + '</a><nav aria-label="Разделы портала">' + tabs +
     '</nav><a class="header-search" href="/#catalog" data-search-link>' + icon('search') + '<span>Поиск</span></a></div></header>' +
@@ -49,9 +49,10 @@ function resortCard(r) {
 function mapBlock(items, single = false) {
   const centerUrl = single ? osmLink(items[0]) : 'https://www.openstreetmap.org/#map=3/58/64';
   const fallbackMarkers = items.map((r) => '<button class="fallback-pin" type="button" data-map-fallback="' + r.slug + '" title="' + esc(r.name) + '" aria-label="' + esc(r.name) + '">' + icon('pin', 16) + '</button>').join('');
-  return '<div class="map-frame' + (single ? ' map-single' : '') + '"><div class="map-fallback" aria-hidden="false">' + fallbackMarkers + '</div><div class="leaflet-target" data-map="' + (single ? 'detail' : 'catalog') +
+  return '<div class="map-frame' + (single ? ' map-single' : '') + '"><div class="map-fallback">' + fallbackMarkers + '</div><div class="leaflet-target" data-map="' + (single ? 'detail' : 'catalog') +
     '" aria-label="' + (single ? 'Карта курорта' : 'Карта горнолыжных курортов России') + '"></div><div class="map-overlay"><strong>' + (single ? esc(items[0].place) : 'Курорты на карте') +
-    '</strong>' + (single ? '' : '<span id="map-count">' + items.length + ' курортов</span>') + '</div><a class="map-attribution" href="' + centerUrl + '" target="_blank" rel="noopener">© OpenStreetMap</a><div class="map-selection" hidden></div></div>' +
+    '</strong>' + (single ? '' : '<span id="map-count">' + items.length + ' курортов</span>') + '<span data-map-status hidden>Подложка временно недоступна</span></div>' +
+    '<div class="map-attribution"><a href="' + centerUrl + '" target="_blank" rel="noopener">Открыть карту</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div><div class="map-selection" hidden></div></div>' +
     '<script type="application/json" id="map-data">' + jsonMarkup(items.map(({slug, name, lat, lon, region, group, types}) => ({slug, name, lat, lon, region, group, types}))) + '</script>';
 }
 
@@ -73,6 +74,30 @@ function recentSection(title, items, path) {
     '</a></div><div class="article-grid">' + items.slice(0, 3).map(articleCard).join('') + '</div></div></section>';
 }
 
+function updateCard({title, url, date, resort, source}) {
+  const external = url.startsWith('https:') ? ' target="_blank" rel="noopener"' : '';
+  return '<article class="update-card"><p class="update-meta">' + esc([resort, source].filter(Boolean).join(' · ')) +
+    '</p><h3><a href="' + esc(url) + '"' + external + '>' + esc(title) + '</a></h3><time datetime="' + esc(date) + '">' + esc(dateLabel(date.slice(0, 10))) + '</time></article>';
+}
+
+function updatesSection(resort, articles) {
+  const fallback = articles
+    .filter(item => item.kind === 'news' && Date.now() - Date.parse(item.date) <= updateAge)
+    .slice(0, 6)
+    .map(item => updateCard({title: item.title, url: articlePath(item), date: item.date, resort: resorts.find(r => r.slug === item.resort)?.name, source: 'Редакция'}));
+  const forum = resort && forumThreads[resort.slug];
+  const board = forum ? '<div class="forum-thread"><h3>Форум Винского</h3><a class="text-link" href="https://forum.awd.ru/viewtopic.php?t=' + forum.topic +
+    '" target="_blank" rel="noopener">' + esc(forum.title) + '</a><p>' + (forum.detail ? esc(forum.detail) + ' ' : '') +
+    'Архив обсуждения · <time datetime="' + forum.date + '">' + dateLabel(forum.date) + '</time></p></div>' : '';
+  const channel = resort ? '<a class="text-link" href="https://t.me/s/' + resortChannels[resort.slug] + '" target="_blank" rel="noopener">Открыть Telegram курорта</a>' : '';
+  const scope = resort ? 'resort-updates' : 'section wrap home-updates';
+  return '<section class="' + scope + '" id="updates" data-updates="' + (resort?.slug ?? '') + '" aria-labelledby="updates-title"><div class="updates-heading"><h2 id="updates-title">' +
+    (resort ? 'Обновления курорта' : 'Свежие обновления курортов') + '</h2><div class="update-controls" data-update-controls hidden><button type="button" aria-label="Предыдущие обновления" data-update-dir="-1">‹</button>' +
+    '<button type="button" aria-label="Следующие обновления" data-update-dir="1">›</button></div></div><p class="update-status" data-update-status role="status"' +
+    (fallback.length ? ' hidden' : '') + '>Загружаем обновления…</p><div class="update-track" data-update-track tabindex="0" role="region" aria-label="Лента обновлений"' +
+    (fallback.length ? '' : ' hidden') + '>' + fallback.join('') + '</div>' + channel + board + '</section>';
+}
+
 function regionStrip(groups) {
   const tiles = groups.map(group => {
     const r = resorts.find(resort => resort.group === group);
@@ -87,7 +112,7 @@ const homeDescription = 'Где кататься на лыжах и сноубо
 function home(allArticles) {
   const groups = ['Кавказ', 'Сибирь', 'Северо-Запад'];
   const options = ['Лыжи', 'Сноуборд', 'Для начинающих', 'Вечернее катание'];
-  const body = '<section class="hero"><div class="hero-media">' + imageTag(heroPhoto, { eager: true }) + '</div><div class="hero-shade"></div><div class="wrap hero-inner"><div class="season"><span></span> СЕЗОН 2026/27</div><h1>Горнолыжные<br>курорты России</h1><div class="hero-bottom"><p>Выберите, где кататься этой зимой. Сравните курорты на карте и узнайте, что со снегом.</p><div class="hero-actions"><a class="button primary" href="#catalog">' +
+  const body = '<section class="hero"><div class="hero-media">' + imageTag(heroPhoto, { eager: true }) + '</div><div class="hero-shade"></div><div class="wrap hero-inner"><div class="hero-brand">' + esc(SITE_NAME) + '</div><h1>Горнолыжные<br>курорты России</h1><div class="hero-bottom"><p>Выберите, где кататься этой зимой. Сравните курорты на карте и узнайте, что со снегом.</p><div class="hero-actions"><a class="button primary" href="#catalog">' +
     icon('mountain', 19) + 'Выбрать курорт</a><a class="button glass" href="#catalog" data-open-map>' + icon('map', 18) + 'Карта курортов</a></div></div><a class="hero-caption" href="' + resortPath('dombay') + '">' + icon('pin', 14) +
     '<span>Домбай, Карачаево-Черкесия</span></a></div></section>' + regionStrip(groups) +
     '<section class="wrap catalog section" id="catalog"><div class="section-head catalog-heading"><div><h2>Куда поехать кататься</h2><p>Сравните курорты по регионам, сервису и доступности цен.</p></div><div class="view-switch" aria-label="Вид каталога"><button type="button" data-view="list" aria-pressed="true">' + icon('grid', 16) +
@@ -99,7 +124,7 @@ function home(allArticles) {
     ' курортов</span><label class="sort"><span class="sr-only">Сортировка курортов</span><select id="sort"><option value="default">По умолчанию</option><option value="service">По уровню сервиса</option><option value="budget">По доступности цен</option></select></label></div><div class="resort-grid" id="resort-grid">' +
     resorts.map(resortCard).join('') + '</div><div class="empty" id="empty-results" hidden><h3>Курорты не найдены</h3><p>Попробуйте другое название или измените фильтры.</p><button class="button light" id="reset-search" type="button">Сбросить фильтры</button></div></div><aside class="catalog-map">' +
     mapBlock(resorts) + '</aside></div><details class="rating-note"><summary>Как читать оценки</summary><p>Звёзды — ориентиры для сравнения в каталоге. В сервисе учитываются выбор жилья, прокат, школы и инфраструктура. Чем больше звёзд доступности, тем проще собрать бюджетную поездку. Перед покупкой сверяйте цены с курортом.</p></details></section>' +
-    recentSection('Последние новости', allArticles.filter(a => a.kind === 'news'), '/novosti') + recentSection('Советы для поездки', allArticles.filter(a => a.kind === 'guide'), '/zhurnal');
+    updatesSection(null, allArticles) + recentSection('Последние новости', allArticles.filter(a => a.kind === 'news'), '/novosti') + recentSection('Советы для поездки', allArticles.filter(a => a.kind === 'guide'), '/zhurnal');
   return pageShell({ title: homeTitle, description: homeDescription, path: '/', body, map: true, schema: {
     '@context':'https://schema.org', '@type':'ItemList', name:'Горнолыжные курорты России',
     itemListElement: resorts.map((r, i) => ({'@type':'ListItem', position: i + 1, url: SITE_URL + resortPath(r.slug), name:r.name}))
@@ -111,7 +136,9 @@ function crumb(parent, title, backPath = '/') {
 }
 
 function snowValue(r) {
-  return '<div class="snow-value" data-snow="' + r.snowLat + ',' + r.snowLon + '"><strong data-depth>—</strong><span data-condition>Загружаем оценку</span><small data-snow-time></small></div>';
+  return '<div class="snow-value" data-snow="' + r.snowLat + ',' + r.snowLon + '"><div class="weather-summary"><strong data-temperature>—</strong><span data-condition role="status">Загружаем погоду…</span></div>' +
+    '<dl class="weather-metrics" hidden><div data-weather-metric hidden><dt>Ощущается</dt><dd data-feels></dd></div><div data-weather-metric hidden><dt>Ветер</dt><dd data-wind></dd></div>' +
+    '<div data-weather-metric hidden><dt>Снежный покров</dt><dd data-depth></dd></div><div data-weather-metric hidden><dt>Снег за 24 часа, прогноз</dt><dd data-snowfall></dd></div></dl><small data-snow-time></small></div>';
 }
 
 function resortDetail(r, allArticles) {
@@ -123,10 +150,10 @@ function resortDetail(r, allArticles) {
   const title = r.name + ' — горнолыжный курорт, трассы, снег и карта' + seoSuffix;
   const description = r.summary + ' На странице курорта есть карта, фотографии, виды катания и оценка снега.';
   const body = '<div class="wrap detail">' + crumb('Горнолыжные', r.name) + '<section class="detail-hero"><div class="hero-media">' + imageTag(r.photo, {eager:true}) + '</div><div class="hero-shade"></div><div class="detail-hero-content"><div class="season">' +
-    icon('pin', 16) + esc(r.region) + '</div><h1>' + esc(r.name) + '</h1><p>' + esc(r.summary) + '</p></div></section><nav class="anchors" aria-label="О курорте"><a href="#overview">Обзор</a><a href="#snow">Снег и катание</a><a href="#gallery">Галерея</a><a href="#location">Карта</a><a href="#news">Новости</a></nav>' +
+    icon('pin', 16) + esc(r.region) + '</div><h1>' + esc(r.name) + '</h1><p>' + esc(r.summary) + '</p></div></section><nav class="anchors" aria-label="О курорте"><a href="#overview">Обзор</a><a href="#snow">Погода и снег</a><a href="#updates">Обновления</a><a href="#gallery">Галерея</a><a href="#location">Карта</a><a href="#news">Новости</a></nav>' +
     '<div class="detail-layout"><div><section id="overview" class="prose"><h2>О курорте</h2><p>' + esc(r.about) + '</p><h3>Трассы и катание</h3><p>' + esc(r.ride) +
-    '</p><div class="chips">' + r.types.map(type => '<span>' + esc(type) + '</span>').join('') + '</div><h3>Как добраться</h3><p>' + esc(r.arrival) + '</p></section><section id="snow" class="prose"><h2>Снег и условия катания</h2><div class="snow-panel">' +
-    snowValue(r) + '<p>Модельная оценка глубины снежного покрова в районе склонов. Источник — <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. <a href="' + esc(r.live) + '" target="_blank" rel="noopener">Проверить оперативную информацию</a>.</p></div></section>' +
+    '</p><div class="chips">' + r.types.map(type => '<span>' + esc(type) + '</span>').join('') + '</div><h3>Как добраться</h3><p>' + esc(r.arrival) + '</p></section><section id="snow" class="prose"><h2>Погода и снег на склоне</h2><div class="snow-panel">' +
+    snowValue(r) + '<p>Модельные данные для района склонов от <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. <a href="' + esc(r.live) + '" target="_blank" rel="noopener">Проверить условия у курорта</a>.</p></div></section>' + updatesSection(r, ownNews) +
     '<section id="gallery"><h2>Фотогалерея</h2><div class="gallery">' + gallery + '</div></section><section id="location"><h2>Курорт на карте</h2>' + mapBlock([r], true) + '</section><section id="news"><div class="section-head"><h2>Новости курорта</h2><a class="text-link" href="/novosti">Все новости</a></div>' +
     (ownNews.length ? '<div class="related">' + ownNews.map(articleCard).join('') + '</div>' : '<div class="notice">Новостей о курорте пока нет. Проверьте обновления на <a href="' + esc(r.url) + '" target="_blank" rel="noopener">сайте курорта</a>.</div>') +
     '</section><section><div class="section-head"><h2>Советы для поездки</h2><a class="text-link" href="/zhurnal">Все статьи</a></div><div class="related">' +
@@ -172,7 +199,7 @@ function articleDetail(item) {
 function snowIndex() {
   const title = 'Снег на горнолыжных курортах России — условия катания' + seoSuffix;
   const description = 'Сравните глубину снежного покрова на шести горнолыжных курортах и проверьте официальную информацию о трассах.';
-  const body = sectionHeader('Снег и условия катания', description) + '<section class="wrap section"><div class="section-head"><h2>Снежный покров по курортам</h2></div><p class="muted snow-disclaimer">Данные Open-Meteo показывают модельную оценку снега в районе склонов. Открытие трасс и подъёмников подтверждает курорт.</p><div class="snow-grid">' +
+  const body = sectionHeader('Погода и снег на курортах', description) + '<section class="wrap section"><div class="section-head"><h2>Условия на склонах</h2></div><p class="muted snow-disclaimer">Модельные данные <a class="text-link" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Открытие трасс и подъёмников подтверждает курорт.</p><div class="snow-grid">' +
     resorts.map(r => '<article class="card snow-card"><div class="location">' + icon('pin', 15) + esc(r.region) + '</div><h3><a href="' + resortPath(r.slug) + '">' + esc(r.name) +
     '</a></h3>' + snowValue(r) + '<div class="chips">' + r.types.map(type => '<span>' + esc(type) + '</span>').join('') + '</div><a class="text-link" href="' + esc(r.live) + '" target="_blank" rel="noopener">Проверить условия у курорта</a></article>').join('') +
     '</div></section>';
