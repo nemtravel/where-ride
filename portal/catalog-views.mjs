@@ -22,10 +22,9 @@ function citySection() {
   const groups = alphabetical.map(city => {
     const venue = venues.find(resort => resort.slug === city.resort);
     const trip = catalogResorts.find(resort => resort.slug === city.trip);
-    const alternative = city.link ? '<p><a class="text-link" href="' + esc(city.link.url) + '" target="_blank" rel="noopener">' + esc(city.link.label) + '</a></p>' : '';
     const tripLink = trip ? '<p class="city-extra-link">Поездка на выходные · <a class="text-link" href="' + resortPath(trip.slug) + '">' + esc(trip.name) + '</a></p>' : '';
     return '<section class="city-group" id="city-' + city.slug + '"><h2>' + esc(city.name) + '</h2>' +
-      (venue ? resortCard(venue, {showCity: false}) : '<div class="notice"><p>' + esc(city.note) + '</p>' + alternative + '</div>') + tripLink + '</section>';
+      (venue ? resortCard(venue, {showCity: false}) : '<div class="notice"><p>' + esc(city.note) + '</p></div>') + tripLink + '</section>';
   }).join('');
   const body = sectionHeader(title, description) + '<section class="wrap section city-section"><nav class="city-links" aria-label="Выбор города">' + links +
     '</nav><div class="city-map">' + mapBlock(venues) + '</div><div class="city-grid">' + groups + '</div></section>';
@@ -45,12 +44,17 @@ function cityResortDetail(resort, articles) {
     '</p><p class="muted">' + distanceLabel(resort) + '</p><a class="button primary" href="' + esc(resort.url) + '" target="_blank" rel="noopener">' +
     (resort.directory ? 'Описание в справочнике' : 'Сайт комплекса') + '</a><a class="text-link" href="' + osmLink(resort) + '" target="_blank" rel="noopener">Точка в OpenStreetMap</a>' +
     (resort.reference ? '<a class="text-link" href="' + esc(resort.reference) + '" target="_blank" rel="noopener">Описание склона</a>' : '') + compareButton(resort) + '</div></aside></div>';
-  const body = '<div class="wrap detail">' + crumb(resort.cityName, resort.name, '/goroda#city-' + resort.city) + '<section class="city-resort-hero"><div>' +
+  const photo = resort.photo;
+  const layers = photo ? '<div class="hero-media">' + imageTag(photo, {eager: true}) + '</div><div class="hero-shade"></div>' : '';
+  const caption = photo ? '<p class="city-photo-credit">' + esc(photo.alt) + ' · ' + photoCredit(photo) + '</p>' : '';
+  const body = '<div class="wrap detail">' + crumb(resort.cityName, resort.name, '/goroda#city-' + resort.city) +
+    '<section class="city-resort-hero' + (photo ? ' has-photo' : '') + '">' + layers + '<div class="city-resort-heading">' +
     '<p class="location">' + icon('pin') + esc(resort.region) + '</p><h1>' + esc(resort.name) + '</h1><p>' + esc(resort.summary) + '</p></div>' + compareButton(resort) +
-    '</section>' + overview + aside + '</div>';
-  return pageShell({title: resort.name + ' — горнолыжный склон, карта и погода' + seoSuffix, description: resort.summary, path: resortPath(resort.slug), active: '/goroda', body, map: true,
+    '</section>' + caption + overview + aside + '</div>';
+  return pageShell({title: resort.name + ' — горнолыжный склон, карта и погода' + seoSuffix, description: resort.summary,
+    path: resortPath(resort.slug), active: '/goroda', image: photo, body, map: true,
     schema: {'@context': 'https://schema.org', '@type': 'SkiResort', name: resort.name, description: resort.summary, url: SITE_URL + resortPath(resort.slug),
-      geo: {'@type': 'GeoCoordinates', latitude: resort.lat, longitude: resort.lon}}});
+      image: photo?.original, geo: {'@type': 'GeoCoordinates', latitude: resort.lat, longitude: resort.lon}}});
 }
 
 function comparePage(slugs) {
@@ -64,7 +68,7 @@ function comparePage(slugs) {
     '</select></label>';
   const form = '<form class="compare-form" action="' + path + '" method="get" data-compare-form>' + field(0) + field(1) +
     '<button class="button primary" type="submit">Сравнить</button><p class="form-status" role="status"></p></form>';
-  const card = resort => '<a class="compare-resort-title" href="' + resortPath(resort.slug) + '">' + esc(resort.name) + '</a><p class="muted">' + esc(resort.summary) + '</p>';
+  const card = resort => (resort.photo ? imageTag(resort.photo, {className: 'compare-resort-photo'}) : '') + '<a class="compare-resort-title" href="' + resortPath(resort.slug) + '">' + esc(resort.name) + '</a><p class="muted">' + esc(resort.summary) + '</p>';
   const rows = [
     ['Регион', resort => esc(resort.region)],
     ['Где находится', resort => esc(resort.place) + (resort.city ? '<br><span class="muted">' + esc(resort.cityName) + ' · ' + distanceLabel(resort) + '</span>' : '')],

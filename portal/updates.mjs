@@ -4,7 +4,8 @@ const resortChannels = {
   'arkhyz': 'resortarkhyz',
   'bolshoy-vudyavr': 'bigwood_resort',
   'elbrus': 'elbrusresort',
-  'dombay': 'dombai_kd'
+  'dombay': 'dombai_kd',
+  'manzherok': 'manzherok_resort'
 };
 
 const forumThreads = {

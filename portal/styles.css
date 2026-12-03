@@ -31,9 +31,11 @@ img { display: block; max-width: 100%; }
 .skip:focus { position: fixed; z-index: 20; top: .5rem; left: .5rem; border-radius: 6px; background: white; padding: .6rem 1rem; }
 .wrap { width: min(var(--max), calc(100% - 88px)); margin-inline: auto; }
 .site-header { position: sticky; z-index: 10; top: 0; background: var(--white); border-bottom: 1px solid var(--line); }
-.header-inner { min-height: 67px; display: flex; align-items: center; justify-content: space-between; gap: 1.4rem; }
+.header-inner { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 1.4rem; }
 .brand { display: inline-flex; gap: .55rem; align-items: center; flex: 0 0 auto; font: 850 1.3rem/1 var(--display); letter-spacing: -.025em; white-space: nowrap; }
 .brand svg { box-sizing: content-box; padding: 5px; background: var(--accent); color: var(--ink); }
+.site-header .brand { font-size: clamp(2.05rem, 3.2vw, 2.6rem); letter-spacing: -.06em; gap: .65rem; }
+.site-header .brand svg { width: 30px; height: 30px; padding: 7px; }
 .header-inner nav { display: flex; align-items: stretch; gap: clamp(.7rem, 2vw, 1.65rem); align-self: stretch; }
 .header-inner nav a { display: flex; align-items: center; position: relative; font-weight: 650; color: var(--muted); white-space: nowrap; font-size: .9rem; }
 .header-inner nav a:hover, .header-inner nav a[aria-current] { color: var(--ink); }
@@ -248,15 +250,18 @@ dialog figcaption { color: white; }
   .rating { font-size: .78rem; }
   .map-frame { height: 425px; }
 }
-@media (max-width: 780px) {
-  .wrap { width: calc(100% - 38px); }
-  html { scroll-padding-top: 110px; }
+@media (max-width: 925px) {
+  html { scroll-padding-top: 114px; }
   .header-inner { min-height: 0; flex-wrap: wrap; gap: 0; }
-  .header-inner .brand { min-height: 53px; }
+  .header-inner .brand { min-height: 58px; }
   .header-search { min-height: 34px; padding: 0 .55rem; }
   .header-search span { display: none; }
   .header-inner nav { order: 3; width: 100%; gap: .9rem; justify-content: space-between; min-height: 42px; overflow-x: auto; }
   .header-inner nav a { font-size: .83rem; }
+  .catalog-map { top: 114px; }
+}
+@media (max-width: 780px) {
+  .wrap { width: calc(100% - 38px); }
   .hero-bottom { align-items: start; flex-direction: column; }
   .catalog-layout, .map-view .catalog-layout { grid-template-columns: 1fr; }
   .catalog-map { position: static; }
@@ -347,3 +352,11 @@ dialog figcaption { color: white; }
   .city-grid { grid-template-columns: 1fr; }
   .city-resort-hero { align-items: start; flex-direction: column; }
 }
+
+.city-resort-hero.has-photo { position: relative; isolation: isolate; overflow: hidden; min-height: clamp(290px, 42vw, 485px); background: #294464; color: white; }
+.city-resort-hero.has-photo .location, .city-resort-hero.has-photo .location svg { color: #eef4fa; }
+.city-resort-hero.has-photo .city-resort-heading, .city-resort-hero.has-photo .compare-button { position: relative; z-index: 2; }
+.city-resort-hero.has-photo .hero-shade { background: linear-gradient(0deg,#081426ed 0%,#08142665 56%,transparent 100%); }
+.city-photo-credit { margin-top: .45rem; color: var(--muted); font-size: .82rem; }
+.city-photo-credit a { text-decoration: underline; }
+.compare-resort-photo { width: 100%; aspect-ratio: 1.85; object-fit: cover; background: var(--paper); margin-bottom: .75rem; }

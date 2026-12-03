@@ -32,20 +32,31 @@ function imageTag(photo, { eager = false, className = '' } = {}) {
   return '<img class="' + esc(className) + '" src="' + esc(photo.src) + '" data-original="' + esc(photo.original) + '" alt="' + esc(photo.alt) + '" ' + (eager ? 'fetchpriority="high"' : 'loading="lazy"') + ' decoding="async">';
 }
 
+function photoCredit(photo) {
+  const author = '<a href="' + esc(photo.credit) + '" target="_blank" rel="noopener">' + esc(photo.author) + '</a>';
+  if (!photo.license) return author;
+  const license = photo.licenseUrl ? '<a href="' + esc(photo.licenseUrl) + '" target="_blank" rel="noopener">' + esc(photo.license) + '</a>' : esc(photo.license);
+  return author + ' · ' + license;
+}
+
 function starRow(label, rating) {
   return '<div class="rating"><span>' + label + '</span><span class="stars" aria-label="' + rating + ' из 5"><span aria-hidden="true">' + '★'.repeat(rating) + '</span><span class="star-muted" aria-hidden="true">' + '★'.repeat(5 - rating) + '</span></span></div>';
 }
 
 function ratingRows(r) {
-  return starRow('Уровень сервиса', r.service) + starRow('Доступность цен', r.budget);
+  const rows = [
+    ['Уровень сервиса', r.service],
+    ['Доступность цен', r.budget]
+  ].filter(([, value]) => Number.isInteger(value));
+  return rows.length ? '<div class="ratings">' + rows.map(([label, value]) => starRow(label, value)).join('') + '</div>' : '';
 }
 
 function resortCard(r, {showCity = true} = {}) {
   const picture = r.photo ? '<a href="' + resortPath(r.slug) + '" class="card-photo" tabindex="-1" aria-hidden="true">' + imageTag(r.photo) +
-    '<span class="photo-tag">' + esc(r.tag) + '</span></a>' : '';
+    '<span class="photo-tag">' + esc(r.photo.area ? 'Фото местности' : r.tag) + '</span></a>' : '';
   const position = r.city ? (showCity ? r.cityName + ' · ' : '') + distanceLabel(r) : r.region;
-  const facts = r.city ? '<div class="chips">' + r.features.slice(0, 3).map(feature => '<span>' + esc(feature) + '</span>').join('') + '</div>' :
-    '<div class="ratings">' + ratingRows(r) + '</div>';
+  const facts = r.features ? '<div class="chips">' + r.features.slice(0, 3).map(feature => '<span>' + esc(feature) + '</span>').join('') + '</div>' :
+    ratingRows(r);
   return '<article class="card resort-card' + (r.city ? ' local-resort-card' : '') + '" data-card="' + r.slug + '">' + picture +
     '<div class="card-body"><div class="location">' + icon('pin', 14) + esc(position) + '</div><h3><a href="' + resortPath(r.slug) + '">' + esc(r.name) +
     '</a></h3><p>' + esc(r.summary) + '</p>' + facts + compareButton(r) + '</div></article>';
@@ -153,7 +164,7 @@ function resortDetail(r, allArticles) {
   const ownNews = related.filter(a => a.kind === 'news');
   const relatedGuides = related.filter(a => a.kind === 'guide');
   const gallery = [r.photo, r.further].map(img => '<figure><button class="gallery-open" type="button" aria-label="' + esc('Открыть фото: ' + img.alt) + '" data-gallery="' + esc(img.original) +
-    '" data-caption="' + esc(img.alt) + '">' + imageTag(img) + '</button><figcaption>' + esc(img.alt) + ' · <a href="' + esc(img.credit) + '" target="_blank" rel="noopener">' + esc(img.author + ' · ' + img.license) + '</a></figcaption></figure>').join('');
+    '" data-caption="' + esc(img.alt) + '">' + imageTag(img) + '</button><figcaption>' + esc(img.alt) + ' · ' + photoCredit(img) + '</figcaption></figure>').join('');
   const title = r.name + ' — горнолыжный курорт, трассы, снег и карта' + seoSuffix;
   const description = r.summary + ' На странице курорта есть карта, фотографии, виды катания и оценка снега.';
   const body = '<div class="wrap detail">' + crumb('Горнолыжные', r.name) + '<section class="detail-hero"><div class="hero-media">' + imageTag(r.photo, {eager:true}) + '</div><div class="hero-shade"></div><div class="detail-hero-content"><div class="season">' +
@@ -165,7 +176,7 @@ function resortDetail(r, allArticles) {
     (ownNews.length ? '<div class="related">' + ownNews.map(articleCard).join('') + '</div>' : '<div class="notice">Новостей о курорте пока нет. Проверьте обновления на <a href="' + esc(r.url) + '" target="_blank" rel="noopener">сайте курорта</a>.</div>') +
     '</section><section><div class="section-head"><h2>Советы для поездки</h2><a class="text-link" href="/zhurnal">Все статьи</a></div><div class="related">' +
     (relatedGuides.length ? relatedGuides : guides.slice(0, 2)).map(articleCard).join('') + '</div></section></div><aside class="detail-aside"><div class="card aside-card"><h2>Коротко о курорте</h2><p class="location">' +
-    icon('pin') + esc(r.place) + '</p><div class="ratings">' + ratingRows(r) + '</div><a class="button primary" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + (r.slug === 'dombay' ? 'Справочник курорта' : 'Сайт курорта') +
+    icon('pin') + esc(r.place) + '</p>' + ratingRows(r) + '<a class="button primary" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + (r.slug === 'dombay' ? 'Справочник курорта' : 'Сайт курорта') +
     '</a><a class="text-link" href="' + osmLink(r) + '" target="_blank" rel="noopener">Открыть в OpenStreetMap</a>' + compareButton(r) + '</div></aside></div></div>' +
     '<dialog id="gallery-dialog"><button class="dialog-close" type="button" aria-label="Закрыть фотографию">×</button><figure><img alt=""><figcaption></figcaption></figure></dialog>';
   return pageShell({ title, description, image:r.photo, path:resortPath(r.slug), active:'/', body, map:true, schema:{
@@ -193,8 +204,7 @@ function articleDetail(item) {
   const image = item.image || r?.photo || heroPhoto;
   const blocks = parseBody(item.body).map(({level,text}) => '<' + (level ? 'h' + level : 'p') + '>' + esc(text) + '</' + (level ? 'h' + level : 'p') + '>').join('');
   const body = '<div class="wrap detail"><div class="reader">' + crumb(item.kind === 'news' ? 'Новости' : 'Журнал', item.title, meta.path) + '<article class="prose text-article"><div class="location"><time datetime="' + item.date + '">' +
-    dateLabel(item.date) + '</time></div><h1>' + esc(item.title) + '</h1><p class="lead">' + esc(item.description) + '</p><figure class="reader-image">' + imageTag(image, { eager:true }) + '<figcaption><a href="' + esc(image.credit) +
-    '" target="_blank" rel="noopener">' + esc(image.author + ' · ' + image.license) + '</a></figcaption></figure>' + blocks + (item.source ? '<p><a href="' + esc(item.source) + '" target="_blank" rel="noopener">Источник новости</a></p>' : '') +
+    dateLabel(item.date) + '</time></div><h1>' + esc(item.title) + '</h1><p class="lead">' + esc(item.description) + '</p><figure class="reader-image">' + imageTag(image, { eager:true }) + '<figcaption>' + photoCredit(image) + '</figcaption></figure>' + blocks + (item.source ? '<p><a href="' + esc(item.source) + '" target="_blank" rel="noopener">Источник новости</a></p>' : '') +
     (r ? '<p><a class="button light" href="' + resortPath(r.slug) + '">Карточка курорта «' + esc(r.name) + '»</a></p>' : '') + '</article></div></div>';
   return pageShell({ title:item.seoTitle, description:item.description, path:articlePath(item), active:meta.path, image, body, article:true, schema:{
     '@context':'https://schema.org', '@type':item.kind === 'news' ? 'NewsArticle' : 'Article', headline:item.title,
@@ -205,7 +215,7 @@ function articleDetail(item) {
 
 function snowIndex() {
   const title = 'Снег на горнолыжных курортах России — условия катания' + seoSuffix;
-  const description = 'Сравните глубину снежного покрова на шести горнолыжных курортах и проверьте официальную информацию о трассах.';
+  const description = 'Сравните глубину снежного покрова на горнолыжных курортах и проверьте официальную информацию о трассах.';
   const body = sectionHeader('Погода и снег на курортах', description) + '<section class="wrap section"><div class="section-head"><h2>Условия на склонах</h2></div><p class="muted snow-disclaimer">Модельные данные <a class="text-link" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Открытие трасс и подъёмников подтверждает курорт.</p><div class="snow-grid">' +
     resorts.map(r => '<article class="card snow-card"><div class="location">' + icon('pin', 15) + esc(r.region) + '</div><h3><a href="' + resortPath(r.slug) + '">' + esc(r.name) +
     '</a></h3>' + snowValue(r) + '<div class="chips">' + r.types.map(type => '<span>' + esc(type) + '</span>').join('') + '</div><a class="text-link" href="' + esc(r.live) + '" target="_blank" rel="noopener">Проверить условия у курорта</a></article>').join('') +
@@ -214,10 +224,10 @@ function snowIndex() {
 }
 
 function creditsPage() {
-  const images = [...new Map(resorts.flatMap(r => [r.photo,r.further]).concat(heroPhoto).map(img => [img.file,img])).values()];
+  const images = [...new Map(catalogResorts.flatMap(r => [r.photo, r.further]).concat(heroPhoto).filter(Boolean).map(img => [img.original, img])).values()];
   return pageShell({ title:'Фотографии и источники' + seoSuffix, description:'Ссылки на оригиналы, авторов и лицензии фотографий зимних курортов.', path:'/foto', body:
-    sectionHeader('Источники фотографий', 'Оригиналы и лицензии фотографий с Wikimedia Commons.') +
-    '<section class="wrap section"><ul class="credit-list">' + images.map(img => '<li><a href="' + esc(img.credit) + '" target="_blank" rel="noopener">' + esc(img.alt) + '</a> · ' + esc(img.author + ' · ' + img.license) + '</li>').join('') + '</ul></section>' });
+    sectionHeader('Источники фотографий', 'Фотографии с Wikimedia Commons, сайтов курортов и туристических изданий.') +
+    '<section class="wrap section"><ul class="credit-list">' + images.map(img => '<li>' + esc(img.alt) + ' · ' + photoCredit(img) + '</li>').join('') + '</ul></section>' });
 }
 
 function editorPage() {
