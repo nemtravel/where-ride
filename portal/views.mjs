@@ -20,9 +20,9 @@ function pageShell({ title, description, path, active = path, image, body, map =
     esc(title) + '</title><meta name="description" content="' + esc(description) + '"><link rel="canonical" href="' + esc(canonical) + '"><meta property="og:type" content="' + (article ? 'article' : 'website') +
     '"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="' + esc(SITE_NAME) + '"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(description) +
     '"><meta property="og:url" content="' + esc(canonical) + '"><meta property="og:image" content="' + esc((image || heroPhoto).original) + '"><meta name="twitter:card" content="summary_large_image">' +
-    (robots ? '<meta name="robots" content="' + esc(robots) + '">' : '') + '<link rel="icon" href="/assets/icon.svg"><link rel="preconnect" href="https://thumb.wikimedia.org"><link rel="stylesheet" href="/assets/styles.css">' +
+    (robots ? '<meta name="robots" content="' + esc(robots) + '">' : '') + '<link rel="icon" href="/assets/icon.svg"><link rel="preconnect" href="https://thumb.wikimedia.org"><link rel="stylesheet" href="/assets/styles.css?v=' + ASSET_VERSION + '">' +
     (map ? '<link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/leaflet.js"></script>' : '') +
-    (schema ? '<script type="application/ld+json">' + jsonMarkup(schema) + '</script>' : '') + '<script defer src="/assets/app.js"></script></head><body><a class="skip" href="#main">К содержанию</a>' +
+    (schema ? '<script type="application/ld+json">' + jsonMarkup(schema) + '</script>' : '') + '<script defer src="/assets/app.js?v=' + ASSET_VERSION + '"></script></head><body><a class="skip" href="#main">К содержанию</a>' +
     '<header class="site-header"><div class="wrap header-inner"><a class="brand" href="/" aria-label="' + esc(SITE_NAME) + ', главная">' + brandIcon + brandLabel + '</a><nav aria-label="Разделы портала">' + tabs +
     '</nav><a class="header-search" href="/#catalog" data-search-link>' + icon('search') + '<span>Поиск</span></a></div></header>' +
     '<main id="main">' + body + '</main><footer><div class="wrap footer-inner"><a class="brand" href="/">' + brandIcon + brandLabel + '</a><div>Гид по зимним курортам России</div><div class="footer-links"><a href="/foto">Источники фото</a><a href="/redaktsiya">Редакция</a></div></div></footer></body></html>';
@@ -138,7 +138,7 @@ function crumb(parent, title, backPath = '/') {
 function snowValue(r) {
   return '<div class="snow-value" data-snow="' + r.snowLat + ',' + r.snowLon + '"><div class="weather-summary"><strong data-temperature>—</strong><span data-condition role="status">Загружаем погоду…</span></div>' +
     '<dl class="weather-metrics" hidden><div data-weather-metric hidden><dt>Ощущается</dt><dd data-feels></dd></div><div data-weather-metric hidden><dt>Ветер</dt><dd data-wind></dd></div>' +
-    '<div data-weather-metric hidden><dt>Снежный покров</dt><dd data-depth></dd></div><div data-weather-metric hidden><dt>Снег за 24 часа, прогноз</dt><dd data-snowfall></dd></div></dl><small data-snow-time></small></div>';
+    '<div data-weather-metric hidden><dt>Снежный покров</dt><dd data-depth></dd></div><div data-weather-metric hidden><dt>Прогноз снега на 24 часа</dt><dd data-snowfall></dd></div></dl><small data-snow-time></small></div>';
 }
 
 function resortDetail(r, allArticles) {

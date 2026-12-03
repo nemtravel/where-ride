@@ -1,5 +1,3 @@
-'use strict';
-
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const mapData = $('#map-data');
@@ -216,11 +214,21 @@ if (snowBlocks.length) {
   const decimals = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 1});
   const degrees = value => String(Math.round(value)).replace(/^-/, '−') + ' °C';
   const points = [...new Set(snowBlocks.map(block => block.dataset.snow))];
-  const query = new URLSearchParams({ points: points.join(';') });
-  fetch('/api/snow?' + query, { signal: AbortSignal.timeout(9000) }).then(response => {
-    if (!response.ok) throw new Error('snow temporarily unavailable');
+  async function loadWeather() {
+    try {
+      const response = await fetch(weatherForecastUrl(points), {signal: AbortSignal.timeout(6500)});
+      if (!response.ok) throw new Error('Open-Meteo ' + response.status);
+      const values = weatherReadings(points, await response.json());
+      if (Object.keys(values).length) return values;
+    } catch {
+      // Some networks restrict access to the public provider.
+    }
+    const query = new URLSearchParams({points: points.join(';')});
+    const response = await fetch('/api/weather?' + query, {signal: AbortSignal.timeout(8000)});
+    if (!response.ok) throw new Error('weather temporarily unavailable');
     return response.json();
-  }).then(data => {
+  }
+  loadWeather().then(data => {
     for (const block of snowBlocks) {
       const value = data[block.dataset.snow];
       const status = $('[data-condition]', block);

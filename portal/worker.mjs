@@ -94,7 +94,7 @@ async function siteFetch(request, env) {
   if (!['GET','HEAD'].includes(request.method)) return new Response('Method not allowed', {status:405, headers:{Allow:path === '/api/pages' ? 'POST' : 'GET, HEAD'}});
   if (path !== '/' && path.endsWith('/')) return Response.redirect(url.origin + path.replace(/\/+$/, '') + url.search, 308);
   if (Object.hasOwn(assets,path)) return assetReply(...assets[path]);
-  if (path === '/api/snow') return getSnow(url);
+  if (path === '/api/weather' || path === '/api/snow') return getSnow(url);
   if (path === '/api/updates') return getResortUpdates(url);
   if (path === '/sitemap.xml') return sitemap(env);
   if (path === '/robots.txt') return plain('User-agent: *\nAllow: /\nDisallow: /redaktsiya\nDisallow: /api/\nSitemap: '+SITE_URL+'/sitemap.xml\n');
