@@ -23,6 +23,8 @@ if (mapNode) {
   const panel = $('.map-selection', frame);
   const fallback = $('.map-fallback', frame);
   const tileStatus = $('[data-map-status]', frame);
+  const picker = $('[data-map-picker]', frame);
+  const pickerLabel = picker?.closest('label');
   const fallbackLinks = $$('[data-map-fallback]', frame);
   const isDetail = mapNode.dataset.map === 'detail';
   let activeItems = locations;
@@ -32,6 +34,7 @@ if (mapNode) {
   let animationFrame;
 
   function showResort(resort) {
+    if (picker) picker.value = resort.slug;
     const link = document.createElement('a');
     link.href = '/gornolyzhnye/' + resort.slug;
     link.textContent = resort.name;
@@ -47,7 +50,10 @@ if (mapNode) {
     close.className = 'map-selection-close';
     close.setAttribute('aria-label', 'Закрыть сведения на карте');
     close.textContent = '×';
-    close.addEventListener('click', () => { panel.hidden = true; });
+    close.addEventListener('click', () => {
+      panel.hidden = true;
+      if (picker) picker.value = '';
+    });
     panel.replaceChildren(link, region, compare, close);
     refreshCompareButton(compare);
     panel.hidden = false;
@@ -59,41 +65,43 @@ if (mapNode) {
       const [{lat, lon}] = activeItems;
       leaflet.setView([lat, lon], isDetail ? 14 : 11, {animate: false});
     } else {
-      leaflet.fitBounds(activeItems.map(r => [r.lat, r.lon]), {padding: [38, 48], maxZoom: 10, animate: false});
+      leaflet.fitBounds(activeItems.map(r => [r.lat, r.lon]), {
+        paddingTopLeft: [28, 112], paddingBottomRight: [28, 38], maxZoom: 10, animate: false
+      });
     }
   }
 
   function draw() {
     markers.clearLayers();
-    const groups = [];
     for (const resort of activeItems) {
-      const position = L.latLng(resort.lat, resort.lon);
-      const pixel = leaflet.latLngToLayerPoint(position);
-      const nearby = leaflet.getZoom() < 15 && groups.find(group => group.some(item => item.pixel.distanceTo(pixel) < 40));
-      const item = {resort, position, pixel};
-      if (nearby) nearby.push(item);
-      else groups.push([item]);
-    }
-    for (const group of groups) {
-      const resort = group[0].resort;
-      const isCluster = group.length > 1;
-      const bounds = isCluster ? L.latLngBounds(group.map(item => item.position)) : null;
-      const position = bounds ? bounds.getCenter() : group[0].position;
-      const label = isCluster ? resortCount(group.length) : resort.name;
-      const marker = L.marker(position, {title: label, alt: label, icon: L.divIcon({
-        className: 'resort-marker' + (isCluster ? ' resort-cluster' : ''),
-        html: '<span>' + (isCluster ? group.length : '') + '</span>',
-        iconSize: [32, 32], iconAnchor: [16, 16]
-      })}).addTo(markers);
-      marker.getElement()?.setAttribute('aria-label', label);
-      marker.bindTooltip(label);
-      marker.on('click', () => {
-        if (!bounds) return showResort(resort);
-        const zoom = Math.min(15, Math.max(leaflet.getZoom() + 1, leaflet.getBoundsZoom(bounds, false, [64, 82])));
-        leaflet.setView(bounds.getCenter(), zoom, {animate: false});
-      });
+      const pin = L.marker([resort.lat, resort.lon], {
+        title: resort.name,
+        riseOnHover: true,
+        icon: L.divIcon({
+          className: 'resort-marker',
+          html: '<span aria-hidden="true"></span>',
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        })
+      }).addTo(markers);
+      const element = pin.getElement();
+      element?.setAttribute('aria-label', resort.name);
+      element?.setAttribute('data-map-resort', resort.slug);
+      pin.bindTooltip(resort.name);
+      pin.on('click', () => showResort(resort));
     }
   }
+
+  picker?.addEventListener('change', () => {
+    const resort = activeItems.find(item => item.slug === picker.value);
+    if (!resort) {
+      panel.hidden = true;
+      fit();
+      return;
+    }
+    leaflet.setView([resort.lat, resort.lon], Math.max(12, leaflet.getZoom()), {animate: false});
+    showResort(resort);
+  });
 
   function initializeMap() {
     if (!window.L) return;
@@ -109,8 +117,8 @@ if (mapNode) {
     fit();
     wantsFit = false;
     tiles.addTo(leaflet);
-    leaflet.on('zoomend', draw);
     draw();
+    if (pickerLabel) pickerLabel.hidden = !activeItems.length;
     frame.classList.add('map-ready');
     fallback.hidden = true;
   }
@@ -124,8 +132,8 @@ if (mapNode) {
       if (wantsFit) {
         fit();
         wantsFit = false;
+        draw();
       }
-      draw();
     });
   };
 
@@ -138,6 +146,11 @@ if (mapNode) {
     panel.hidden = true;
     const allowed = new Set(next.map(r => r.slug));
     for (const link of fallbackLinks) link.closest('li').hidden = !allowed.has(link.dataset.mapFallback);
+    if (picker) {
+      picker.value = '';
+      for (const option of picker.options) option.hidden = Boolean(option.value && !allowed.has(option.value));
+      pickerLabel.hidden = !leaflet || !next.length;
+    }
     resizeMap();
   };
   resizeMap();

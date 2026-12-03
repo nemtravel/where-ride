@@ -66,10 +66,13 @@ function mapBlock(items, single = false) {
   const centerUrl = single ? osmLink(items[0]) : 'https://www.openstreetmap.org/#map=3/58/64';
   const fallbackLinks = items.map(r => '<li><a href="' + osmLink(r) + '" data-map-fallback="' + r.slug + '" target="_blank" rel="noopener">' + esc(r.name) + '</a></li>').join('');
   const title = single ? esc(items[0].place) : 'Курорты на карте';
+  const picker = single ? '' : '<label class="map-picker" hidden><span class="sr-only">Курорт на карте</span><select data-map-picker>' +
+    '<option value="">Найти курорт</option>' + [...items].sort((a, b) => a.name.localeCompare(b.name, 'ru')).map(resort =>
+      '<option value="' + esc(resort.slug) + '">' + esc(resort.name) + '</option>').join('') + '</select></label>';
   return '<div class="map-frame"><div class="map-fallback"><p>Координаты курортов</p><ul>' + fallbackLinks + '</ul></div><div class="leaflet-target" data-map="' + (single ? 'detail' : 'catalog') +
     '" aria-label="' + (single ? 'Карта курорта' : 'Карта горнолыжных курортов России') + '"></div><div class="map-overlay"><strong>' + title +
-    '</strong>' + (single ? '' : '<span id="map-count">' + resortCount(items.length) + '</span>') + '<span data-map-status hidden>Подложка временно недоступна</span></div>' +
-    '<div class="map-attribution"><a href="' + centerUrl + '" target="_blank" rel="noopener">Открыть карту</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div><div class="map-selection" hidden></div></div>' +
+    '</strong>' + (single ? '' : '<span id="map-count">' + resortCount(items.length) + '</span>') + picker + '<span data-map-status hidden>Подложка временно недоступна</span></div>' +
+    '<div class="map-attribution"><a href="' + centerUrl + '" target="_blank" rel="noopener">Открыть карту</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div><div class="map-selection" aria-live="polite" hidden></div></div>' +
     '<script type="application/json" id="map-data">' + jsonMarkup(items.map(({slug, name, lat, lon, region, group, types, city, cityName, service, budget}) =>
       ({slug, name, lat, lon, region, group, types, city, cityName, service, budget}))) + '</script>';
 }
@@ -127,14 +130,14 @@ function regionStrip(groups) {
 
 const homeTitle = 'Горнолыжные курорты России 2026/27 — карта и каталог' + seoSuffix;
 const homeDescription = 'Где кататься на лыжах и сноуборде в России: каталог горнолыжных курортов, интерактивная карта, уровень сервиса, доступность цен, снег и новости.';
-function home(allArticles) {
+function home(allArticles, mapView = false) {
   const groups = ['Кавказ', 'Сибирь', 'Северо-Запад'];
   const options = ['Лыжи', 'Сноуборд', 'Для начинающих', 'Вечернее катание'];
   const body = '<section class="hero"><div class="hero-media">' + imageTag(heroPhoto, { eager: true }) + '</div><div class="hero-shade"></div><div class="wrap hero-inner"><h1 class="hero-brand">' + esc(SITE_NAME) + '</h1><p class="hero-title">Горнолыжные курорты России</p><div class="hero-bottom"><p>Выберите, где кататься этой зимой. Сравните курорты на карте и узнайте, что со снегом.</p><div class="hero-actions"><a class="button primary" href="#catalog">' +
     icon('mountain', 19) + 'Выбрать курорт</a><a class="button glass" href="#catalog" data-open-map>' + icon('map', 18) + 'Карта курортов</a></div></div><a class="hero-caption" href="' + resortPath('dombay') + '">' + icon('pin', 14) +
     '<span>Домбай, Карачаево-Черкесия</span></a></div></section>' + regionStrip(groups) +
-    '<section class="wrap catalog section" id="catalog"><div class="section-head catalog-heading"><div><h2>Куда поехать кататься</h2><p>Сравните курорты по регионам, сервису и доступности цен.</p></div><div class="view-switch" aria-label="Вид каталога"><button type="button" data-view="list" aria-pressed="true">' + icon('grid', 16) +
-    'Каталог</button><button type="button" data-view="map" aria-pressed="false">' + icon('map', 16) + 'Карта</button></div></div><div class="filter-row"><label class="search-field">' + icon('search', 20) +
+    '<section class="wrap catalog section' + (mapView ? ' map-view' : '') + '" id="catalog"><div class="section-head catalog-heading"><div><h2>Куда поехать кататься</h2><p>Сравните курорты по регионам, сервису и доступности цен.</p></div><div class="view-switch" aria-label="Вид каталога"><button type="button" data-view="list" aria-pressed="' + !mapView + '">' + icon('grid', 16) +
+    'Каталог</button><button type="button" data-view="map" aria-pressed="' + mapView + '">' + icon('map', 16) + 'Карта</button></div></div><div class="filter-row"><label class="search-field">' + icon('search', 20) +
     '<input id="resort-search" type="search" placeholder="Курорт, город или регион" aria-label="Поиск по курорту, городу или региону" maxlength="100"></label><label class="select-field"><span class="sr-only">Регион</span>' +
     '<select id="region-filter"><option value="">Все регионы</option>' + groups.map((group) => '<optgroup label="' + group + '"><option value="group:' + group + '">Весь регион · ' + group + '</option>' + [...new Set(resorts.filter(r => r.group === group).map(r => r.region))].map(region => '<option>' + esc(region) + '</option>').join('') + '</optgroup>').join('') +
     '<optgroup label="Катка в больших городах"><option value="group:Рядом с городами">Все склоны около городов</option>' + cities.filter(city => city.resort).map(city => '<option value="city:' + city.slug + '">' + esc(city.name) + '</option>').join('') + '</optgroup></select></label><label class="select-field"><span class="sr-only">Вид катания</span><select id="type-filter"><option value="">Всё катание</option>' + options.map(option => '<option>' + option + '</option>').join('') +

@@ -120,14 +120,17 @@ select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmln
 .map-frame .leaflet-target { visibility: hidden; background: #dce8f1; }
 .map-frame.map-ready .leaflet-target { visibility: visible; }
 .leaflet-tile-pane { filter: saturate(.66) contrast(.98) hue-rotate(-6deg); }
-.map-overlay { position: absolute; z-index: 500; top: 13px; left: 13px; display: grid; background: white; box-shadow: 0 3px 12px #20375018; padding: .53rem .75rem; line-height: 1.28; pointer-events: none; }
+.map-overlay { position: absolute; z-index: 650; top: 13px; left: 13px; max-width: calc(100% - 26px); display: grid; background: white; box-shadow: 0 3px 12px #20375018; padding: .53rem .75rem; line-height: 1.28; pointer-events: none; }
 .map-overlay strong { font-size: .88rem; }
 .map-overlay span { color: var(--muted); font-size: .82rem; padding-top: .15rem; }
+.map-picker { pointer-events: auto; margin-top: .4rem; }
+.map-picker select { width: 100%; max-width: 13rem; min-height: 36px; border: 1px solid var(--line); background-color: white; padding: .3rem 2rem .3rem .5rem; font-size: .9rem; }
 .map-attribution { position: absolute; z-index: 700; bottom: 0; right: 0; background: #ffffffeb; color: #29435b; font-size: .78rem; padding: .12rem .45rem; }
 .map-attribution a { text-decoration: underline; }
-.resort-marker { display:grid; place-items:center; border-radius: 50%; border: 2px solid white; color: var(--ink); background: var(--accent); font-size: 1rem; font-weight: 800; box-shadow: 0 2px 8px #18283a55; }
+.resort-marker { display: grid; place-items: center; border-radius: 50%; }
+.resort-marker span { width: 12px; height: 12px; border: 2px solid white; border-radius: 50%; background: #456800; box-shadow: 0 1px 5px #1424348a; }
+.resort-marker:hover span, .resort-marker:focus-visible span { width: 16px; height: 16px; background: var(--accent); border-color: var(--ink); }
 .map-selection { position: absolute; z-index: 610; left: 3.2rem; bottom: 1.5rem; background: white; box-shadow: 0 4px 18px #20375030; border-radius: 9px; display: grid; max-width: calc(100% - 4.3rem); padding: .7rem 2.5rem .7rem 1rem; line-height: 1.25; }
-.resort-marker:not(.resort-cluster) span { width: .56rem; height: .56rem; border-radius: 50%; background: var(--ink); }
 .map-selection a { font-weight: 750; text-decoration: underline; }
 .map-selection span { font-size: .8rem; color: var(--muted); }
 .map-selection .compare-button { min-height: 36px; margin-top: .5rem; }

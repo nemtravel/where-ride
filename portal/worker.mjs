@@ -51,7 +51,7 @@ async function siteFetch(request, env) {
   if (path === '/goroda') return html(citySection());
   if (path === '/sravnenie') return html(comparePage(url.searchParams.getAll('kurort').slice(0, 2)));
   if (path === '/sneg') return html(snowIndex());
-  if (path === '/') return html(home(await listArticles(env)));
+  if (path === '/') return html(home(await listArticles(env), url.searchParams.get('view') === 'map'));
   if (path === '/novosti' || path === '/zhurnal') return html(articlesIndex(path === '/novosti' ? 'news' : 'guide', await listArticles(env)));
   const match = /^\/(gornolyzhnye|novosti|zhurnal)\/([a-z0-9-]+)$/.exec(path);
   if (match) {
