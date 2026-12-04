@@ -49,7 +49,7 @@ function cityResortDetail(resort, articles) {
   const caption = photo ? '<p class="city-photo-credit">' + esc(photo.alt) + ' · ' + photoCredit(photo) + '</p>' : '';
   const body = '<div class="wrap detail">' + crumb(resort.cityName, resort.name, '/goroda#city-' + resort.city) +
     '<section class="city-resort-hero' + (photo ? ' has-photo' : '') + '">' + layers + '<div class="city-resort-heading">' +
-    '<p class="location">' + icon('pin') + esc(resort.region) + '</p><h1>' + esc(resort.name) + '</h1><p>' + esc(resort.summary) + '</p></div>' + compareButton(resort) +
+    '<p class="location">' + icon('pin') + esc(resort.region) + '</p><h1>' + esc(resort.name) + '</h1><p>' + esc(resort.summary) + '</p>' + pisteBadge(resort) + '</div>' + compareButton(resort) +
     '</section>' + caption + overview + aside + '</div>';
   return pageShell({title: resort.name + ' — горнолыжный склон, карта и погода' + seoSuffix, description: resort.summary,
     path: resortPath(resort.slug), active: '/goroda', image: photo, body, map: true,
@@ -68,7 +68,7 @@ function comparePage(slugs) {
     '</select></label>';
   const form = '<form class="compare-form" action="' + path + '" method="get" data-compare-form>' + field(0) + field(1) +
     '<button class="button primary" type="submit">Сравнить</button><p class="form-status" role="status"></p></form>';
-  const card = resort => (resort.photo ? imageTag(resort.photo, {className: 'compare-resort-photo'}) : '') + '<a class="compare-resort-title" href="' + resortPath(resort.slug) + '">' + esc(resort.name) + '</a><p class="muted">' + esc(resort.summary) + '</p>';
+  const card = resort => (resort.photo ? imageTag(resort.photo, {className: 'compare-resort-photo'}) : '') + '<a class="compare-resort-title" href="' + resortPath(resort.slug) + '">' + esc(resort.name) + '</a><p class="muted">' + esc(resort.summary) + '</p>' + pisteBadge(resort);
   const rows = [
     ['Регион', resort => esc(resort.region)],
     ['Где находится', resort => esc(resort.place) + (resort.city ? '<br><span class="muted">' + esc(resort.cityName) + ' · ' + distanceLabel(resort) + '</span>' : '')],

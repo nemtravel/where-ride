@@ -51,6 +51,14 @@ function ratingRows(r) {
   return rows.length ? '<div class="ratings">' + rows.map(([label, value]) => starRow(label, value)).join('') + '</div>' : '';
 }
 
+function pisteBadge(resort) {
+  const [longest, total] = pisteLengths[resort.slug] || [];
+  const level = longest > 1500 && total > 5000 ? 3 : longest >= 1000 && total > 2000 ? 2 : 1;
+  const known = level > 1 || (longest ?? Infinity) < 1000 || (total ?? Infinity) <= 2000;
+  const label = known ? 'Протяжённость трасс — ' + level + ' из 3' : 'Длина трасс уточняется';
+  return '<span class="piste-badge" role="img" aria-label="' + esc(label) + '" title="' + esc(label) + '" data-piste-level="' + level + '">' + '🏂'.repeat(level) + '</span>';
+}
+
 function resortCard(r, {showCity = true} = {}) {
   const picture = r.photo ? '<a href="' + resortPath(r.slug) + '" class="card-photo" tabindex="-1" aria-hidden="true">' + imageTag(r.photo) +
     '<span class="photo-tag">' + esc(r.photo.area ? 'Фото местности' : r.tag) + '</span></a>' : '';
@@ -58,7 +66,7 @@ function resortCard(r, {showCity = true} = {}) {
   const facts = r.features ? '<div class="chips">' + r.features.slice(0, 3).map(feature => '<span>' + esc(feature) + '</span>').join('') + '</div>' :
     ratingRows(r);
   return '<article class="card resort-card' + (r.city ? ' local-resort-card' : '') + '" data-card="' + r.slug + '">' + picture +
-    '<div class="card-body"><div class="location">' + icon('pin', 14) + esc(position) + '</div><h3><a href="' + resortPath(r.slug) + '">' + esc(r.name) +
+    '<div class="card-body"><div class="card-meta"><div class="location">' + icon('pin', 14) + esc(position) + '</div>' + pisteBadge(r) + '</div><h3><a href="' + resortPath(r.slug) + '">' + esc(r.name) +
     '</a></h3><p>' + esc(r.summary) + '</p>' + facts + compareButton(r) + '</div></article>';
 }
 
@@ -153,7 +161,7 @@ function home(allArticles, mapView = false) {
     '</select></label></div><div class="catalog-layout"><div class="results" id="resort-results"><div class="results-meta"><span id="result-count" aria-live="polite">' + resortCount(catalogResorts.length) +
     '</span><label class="sort"><span class="sr-only">Сортировка курортов</span><select id="sort"><option value="default">По умолчанию</option><option value="service">По уровню сервиса</option><option value="budget">По доступности цен</option></select></label></div><div class="resort-grid" id="resort-grid">' +
     catalogResorts.map(r => resortCard(r)).join('') + '</div><button hidden id="show-more-resorts" class="button light show-more" type="button">Показать ещё курорты</button><div class="empty" id="empty-results" hidden><h3>Курорты не найдены</h3><p>Попробуйте другое название или измените фильтры.</p><button class="button light" id="reset-search" type="button">Сбросить фильтры</button></div></div><aside class="catalog-map">' +
-    mapBlock(catalogResorts) + '</aside></div><details class="rating-note"><summary>Как читать оценки</summary><p>Звёзды — ориентиры для сравнения в каталоге. В сервисе учитываются выбор жилья, прокат, школы и инфраструктура. Чем больше звёзд доступности, тем проще собрать бюджетную поездку. Перед покупкой сверяйте цены с курортом.</p></details></section>' +
+    mapBlock(catalogResorts) + '</aside></div><details class="rating-note"><summary>Как читать оценки</summary><p>🏂🏂🏂 — самая длинная трасса больше 1,5 км, общая длина больше 5 км. 🏂🏂 — самая длинная трасса от 1 км, общая длина больше 2 км. 🏂 — остальные склоны и курорты, где данные о длине уточняются.</p><p>Звёзды — ориентиры для сравнения в каталоге. В сервисе учитываются выбор жилья, прокат, школы и инфраструктура. Чем больше звёзд доступности, тем проще собрать бюджетную поездку. Перед покупкой сверяйте цены с курортом.</p></details></section>' +
     updatesSection(null, allArticles) + recentSection('Последние новости', allArticles.filter(a => a.kind === 'news'), '/novosti') + recentSection('Советы для поездки', allArticles.filter(a => a.kind === 'guide'), '/zhurnal');
   return pageShell({ title: homeTitle, description: homeDescription, path: '/', body, map: true, schema: {
     '@context':'https://schema.org', '@type':'ItemList', name:'Горнолыжные курорты России',
@@ -182,7 +190,7 @@ function resortDetail(r, allArticles) {
   const updates = resortChannels[r.slug] || forumThreads[r.slug] || ownNews.length ? updatesSection(r, ownNews) : '';
   const picture = r.photo ? '<div class="hero-media">' + imageTag(r.photo, {eager:true}) + '</div><div class="hero-shade"></div>' : '';
   const body = '<div class="wrap detail">' + crumb('Горнолыжные', r.name) + '<section class="detail-hero">' + picture + '<div class="detail-hero-content"><div class="season">' +
-    icon('pin', 16) + esc(r.region) + '</div><h1>' + esc(r.name) + '</h1><p>' + esc(r.summary) + '</p></div></section><nav class="anchors" aria-label="О курорте"><a href="#overview">Обзор</a><a href="#snow">Погода и снег</a>' +
+    icon('pin', 16) + esc(r.region) + '</div><h1>' + esc(r.name) + '</h1><p>' + esc(r.summary) + '</p>' + pisteBadge(r) + '</div></section><nav class="anchors" aria-label="О курорте"><a href="#overview">Обзор</a><a href="#snow">Погода и снег</a>' +
     (updates ? '<a href="#updates">Обновления</a>' : '') + (gallery ? '<a href="#gallery">Галерея</a>' : '') + '<a href="#location">Карта</a><a href="#news">Новости</a></nav>' +
     '<div class="detail-layout"><div><section id="overview" class="prose"><h2>О курорте</h2><p>' + esc(r.about) + '</p><h3>Трассы и катание</h3><p>' + esc(r.ride) +
     '</p><div class="chips">' + r.types.map(type => '<span>' + esc(type) + '</span>').join('') + '</div><h3>Как добраться</h3><p>' + esc(r.arrival) + '</p></section><section id="snow" class="prose"><h2>Погода и снег на склоне</h2><div class="snow-panel">' +

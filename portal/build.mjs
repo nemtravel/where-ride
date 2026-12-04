@@ -2,10 +2,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { SITE_NAME, SITE_URL, heroPhoto, resorts, guides, news, topPages, resortPath, articlePath, dateLabel, parseBody, resortCount } from '../lib/content.mjs';
 import { cities, cityResorts } from '../lib/cities.mjs';
+import { pisteLengths } from '../lib/piste-lengths.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (file) => readFile(new URL(file, root), 'utf8');
-const data = Object.entries({ SITE_NAME, SITE_URL, heroPhoto, resorts, cities, cityResorts, guides, news, topPages }).map(([name,value]) => 'const '+name+' = '+JSON.stringify(value)+';');
+const data = Object.entries({ SITE_NAME, SITE_URL, heroPhoto, resorts, cities, cityResorts, pisteLengths, guides, news, topPages }).map(([name,value]) => 'const '+name+' = '+JSON.stringify(value)+';');
 const helpers = [resortPath, articlePath, dateLabel, parseBody, resortCount].map(fn => 'const '+fn.name+' = '+fn.toString()+';');
 const [css, js, leafletCss, leafletJs, views, catalogViews, weatherData, weather, updates, admin, worker] = await Promise.all([
   'portal/styles.css', 'portal/browser.js', 'portal/vendor/leaflet/leaflet.css', 'portal/vendor/leaflet/leaflet.js',

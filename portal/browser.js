@@ -32,6 +32,11 @@ if (mapNode) {
   let leaflet;
   let markers;
   let pins = [];
+  let clusterPins = [];
+  let drawnItems;
+  let drawnZoom;
+  const clusterRadius = 54;
+  const clusterZoomLimit = 15;
   const badgeOffsets = [[0, -20]];
   for (let y = -216; y <= 216; y += 9) {
     for (let x = -216; x <= 216; x += 9) {
@@ -53,6 +58,10 @@ if (mapNode) {
       left: header.left - mapBounds.left - 4, right: header.right - mapBounds.left + 4,
       top: header.top - mapBounds.top - 4, bottom: header.bottom - mapBounds.top + 4
     }];
+    for (const cluster of clusterPins) {
+      const {x, y} = leaflet.latLngToContainerPoint(cluster.getLatLng());
+      occupied.push({left: x - 22, right: x + 22, top: y - 22, bottom: y + 22});
+    }
     const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     for (const pin of pins) {
       const element = pin.getElement();
@@ -124,26 +133,91 @@ if (mapNode) {
     }
   }
 
+  function groupNearby(items, zoom) {
+    const remaining = new Set(items.map(resort => ({
+      resort, point: leaflet.project([resort.lat, resort.lon], zoom)
+    })));
+    const groups = [];
+    for (const first of remaining) {
+      remaining.delete(first);
+      const group = [first];
+      for (const neighbor of remaining) {
+        if (first.point.distanceTo(neighbor.point) > clusterRadius) continue;
+        group.push(neighbor);
+        remaining.delete(neighbor);
+      }
+      groups.push(group);
+    }
+    return groups;
+  }
+
+  function addCluster(group, zoom) {
+    const points = group.map(({resort}) => [resort.lat, resort.lon]);
+    const bounds = L.latLngBounds(points);
+    const {lat, lon} = group[0].resort;
+    const title = resortCount(group.length);
+    const cluster = L.marker([lat, lon], {
+      title,
+      riseOnHover: true,
+      zIndexOffset: 500,
+      icon: L.divIcon({className: 'resort-cluster', html: String(group.length), iconSize: [40, 40]})
+    }).addTo(markers);
+    const element = cluster.getElement();
+    element.setAttribute('aria-label', title + '. Приблизить карту');
+    element.dataset.mapCluster = String(group.length);
+    const expand = () => {
+      panel.hidden = true;
+      if (picker) picker.value = '';
+      const fittedZoom = leaflet.getBoundsZoom(bounds, false, [64, 130]);
+      const nextZoom = Math.min(clusterZoomLimit, Math.max(zoom + 1, fittedZoom));
+      leaflet.setView(bounds.getCenter(), nextZoom, {animate: false});
+    };
+    cluster.on('click', expand);
+    element.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      expand();
+      mapNode.focus({preventScroll: true});
+    });
+    clusterPins.push(cluster);
+  }
+
+  function addResortPin(resort) {
+    const pin = L.marker([resort.lat, resort.lon], {
+      title: resort.name,
+      riseOnHover: true,
+      icon: L.divIcon({
+        className: 'resort-marker',
+        html: '<span class="resort-marker-label" aria-hidden="true">' + resort.initials + '</span>',
+        iconSize: [10, 10],
+        iconAnchor: [5, 5]
+      })
+    }).addTo(markers);
+    const element = pin.getElement();
+    element.setAttribute('aria-label', resort.name);
+    element.dataset.mapResort = resort.slug;
+    pin.bindTooltip(resort.name);
+    pin.on('click', () => showResort(resort));
+    pins.push(pin);
+  }
+
   function draw() {
-    markers.clearLayers();
-    pins = [];
-    for (const resort of activeItems) {
-      const pin = L.marker([resort.lat, resort.lon], {
-        title: resort.name,
-        riseOnHover: true,
-        icon: L.divIcon({
-          className: 'resort-marker',
-          html: '<span class="resort-marker-label" aria-hidden="true">' + resort.initials + '</span>',
-          iconSize: [10, 10],
-          iconAnchor: [5, 5]
-        })
-      }).addTo(markers);
-      const element = pin.getElement();
-      element?.setAttribute('aria-label', resort.name);
-      element?.setAttribute('data-map-resort', resort.slug);
-      pin.bindTooltip(resort.name);
-      pin.on('click', () => showResort(resort));
-      pins.push(pin);
+    const zoom = leaflet.getZoom();
+    if (drawnItems !== activeItems || drawnZoom !== zoom) {
+      drawnItems = activeItems;
+      drawnZoom = zoom;
+      markers.clearLayers();
+      pins = [];
+      clusterPins = [];
+      if (zoom < clusterZoomLimit) {
+        for (const group of groupNearby(activeItems, zoom)) {
+          if (group.length > 1) addCluster(group, zoom);
+          else addResortPin(group[0].resort);
+        }
+      } else {
+        activeItems.forEach(addResortPin);
+      }
     }
     layoutPins();
   }
@@ -175,7 +249,7 @@ if (mapNode) {
     tiles.addTo(leaflet);
     if (pickerLabel) pickerLabel.hidden = !activeItems.length;
     draw();
-    leaflet.on('moveend', layoutPins);
+    leaflet.on('moveend', draw);
     frame.classList.add('map-ready');
     fallback.hidden = true;
   }
@@ -189,10 +263,8 @@ if (mapNode) {
       if (wantsFit) {
         fit();
         wantsFit = false;
-        draw();
-      } else {
-        layoutPins();
       }
+      draw();
     });
   };
 
