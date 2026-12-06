@@ -44,7 +44,7 @@ async function siteFetch(request, env) {
   if (Object.hasOwn(assets,path)) return assetReply(...assets[path]);
   if (path === '/api/weather' || path === '/api/snow') return getSnow(url);
   if (path === '/api/updates') return getResortUpdates(url);
-  if (path === '/yandex_1867f8a785e6d5e1.html') return html(YANDEX_VERIFICATION);
+  if (path === '/yandex_1867f8a785e6d5e1.html') return plain(YANDEX_VERIFICATION, 'text/plain', {'Cache-Control':'no-store, no-transform'});
   if (path === '/sitemap.xml') return sitemap(env);
   if (path === '/robots.txt') return plain('User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /redaktsiya\nDisallow: /api/\nSitemap: '+SITE_URL+'/sitemap.xml\n');
   if (path === '/foto') return html(creditsPage());
