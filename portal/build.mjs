@@ -13,7 +13,7 @@ const [css, js, leafletCss, leafletJs, views, catalogViews, weatherData, weather
   'portal/views.mjs', 'portal/catalog-views.mjs', 'portal/weather-data.mjs', 'portal/weather.mjs', 'portal/updates.mjs', 'portal/admin.mjs', 'portal/worker.mjs'
 ].map(read));
 const [yandexVerification, yandexCustomDomainVerification] = await Promise.all([
-  'portal/yandex_1867f8a785e6d5e1.html', 'portal/yandex_cc643f002ac7f15a.html'
+  'portal/yandex_1867f8a785e6d5e1.html', 'yandex_cc643f002ac7f15a.html'
 ].map(read));
 const favicon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#d7f44d"/><path d="M24 9v30M11 16.5l26 15M11 31.5l26-15m-17-4 4 3 4-3m-8 23 4-3 4 3" fill="none" stroke="#121513" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const browserScript = "'use strict';\n" + resortCount.toString() + '\n' + weatherData + '\n' + js;

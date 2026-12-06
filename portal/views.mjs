@@ -12,18 +12,39 @@ const esc = (s = '') => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;'
 const brandLabel = '<span>' + esc(SITE_NAME) + '</span>';
 const seoSuffix = ' | ' + SITE_NAME;
 const jsonMarkup = (data) => JSON.stringify(data).replaceAll('<', '\\u003c');
+const metrikaId = 114910012;
+const metrikaScript = `<!-- Yandex.Metrika counter -->
+<script>
+(() => {
+  const url = 'https://mc.yandex.ru/metrika/tag.js?id=${metrikaId}';
+  window.ym ||= function () { (window.ym.a ||= []).push(arguments); };
+  window.ym.l = Date.now();
+  if (!Array.from(document.scripts).some(script => script.src === url)) {
+    const script = document.createElement('script');
+    script.src = url;
+    script.async = true;
+    document.head.append(script);
+  }
+  window.ym(${metrikaId}, 'init', {ssr: true, webvisor: true, clickmap: true, trackLinks: true, accurateTrackBounce: true});
+})();
+</script>`;
+const metrikaPixel = '<noscript><img src="https://mc.yandex.ru/watch/' + metrikaId +
+  '" width="1" height="1" style="position:absolute;left:-9999px" alt=""></noscript><!-- /Yandex.Metrika counter -->';
 
 function pageShell({ title, description, path, active = path, image, body, map = false, robots, schema, article = false }) {
   const canonical = SITE_URL + path;
   const tabs = topPages.map(({path: href, label}) => '<a href="' + href + '"' + (href === active ? ' aria-current="page"' : '') + '>' + label + '</a>').join('');
-  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff"><title>' +
+  const trackPage = path !== '/admin';
+  return '<!doctype html><html lang="ru"><head><meta charset="utf-8">' + (trackPage ? metrikaScript : '') +
+    '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff"><title>' +
     esc(title) + '</title><meta name="description" content="' + esc(description) + '"><link rel="canonical" href="' + esc(canonical) + '"><meta property="og:type" content="' + (article ? 'article' : 'website') +
     '"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="' + esc(SITE_NAME) + '"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(description) +
     '"><meta property="og:url" content="' + esc(canonical) + '"><meta property="og:image" content="' + esc((image || heroPhoto).original) + '"><meta name="twitter:card" content="summary_large_image">' +
     (path === '/' ? '<meta name="yandex-verification" content="cc643f002ac7f15a" />' : '') +
     (robots ? '<meta name="robots" content="' + esc(robots) + '">' : '') + '<link rel="icon" href="/assets/icon.svg"><link rel="preconnect" href="https://thumb.wikimedia.org"><link rel="stylesheet" href="/assets/styles.css?v=' + ASSET_VERSION + '">' +
     (map ? '<link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/leaflet.js"></script>' : '') +
-    (schema ? '<script type="application/ld+json">' + jsonMarkup(schema) + '</script>' : '') + '<script defer src="/assets/app.js?v=' + ASSET_VERSION + '"></script></head><body><a class="skip" href="#main">К содержанию</a>' +
+    (schema ? '<script type="application/ld+json">' + jsonMarkup(schema) + '</script>' : '') + '<script defer src="/assets/app.js?v=' + ASSET_VERSION + '"></script></head><body>' +
+    (trackPage ? metrikaPixel : '') + '<a class="skip" href="#main">К содержанию</a>' +
     '<header class="site-header"><div class="wrap header-inner"><a class="brand" href="/" aria-label="' + esc(SITE_NAME) + ', главная">' + brandIcon + brandLabel + '</a><nav aria-label="Разделы портала">' + tabs +
     '</nav><a class="header-search" href="/#catalog" data-search-link aria-label="Поиск по каталогу">' + icon('search') + '<span>Поиск</span></a></div></header>' +
     '<main id="main">' + body + '</main><footer><div class="wrap footer-inner"><a class="brand" href="/">' + brandIcon + brandLabel + '</a><div>Гид по зимним курортам России</div><div class="footer-links"><a href="/foto">Источники фото</a></div></div></footer>' + (path === '/admin' ? '' : compareBar()) + '</body></html>';
