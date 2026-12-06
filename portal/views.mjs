@@ -20,7 +20,7 @@ function pageShell({ title, description, path, active = path, image, body, map =
     esc(title) + '</title><meta name="description" content="' + esc(description) + '"><link rel="canonical" href="' + esc(canonical) + '"><meta property="og:type" content="' + (article ? 'article' : 'website') +
     '"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="' + esc(SITE_NAME) + '"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(description) +
     '"><meta property="og:url" content="' + esc(canonical) + '"><meta property="og:image" content="' + esc((image || heroPhoto).original) + '"><meta name="twitter:card" content="summary_large_image">' +
-    (path === '/' ? '<meta name="yandex-verification" content="cc88d691d315e287" />' : '') +
+    (path === '/' ? '<meta name="yandex-verification" content="cc643f002ac7f15a" />' : '') +
     (robots ? '<meta name="robots" content="' + esc(robots) + '">' : '') + '<link rel="icon" href="/assets/icon.svg"><link rel="preconnect" href="https://thumb.wikimedia.org"><link rel="stylesheet" href="/assets/styles.css?v=' + ASSET_VERSION + '">' +
     (map ? '<link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/leaflet.js"></script>' : '') +
     (schema ? '<script type="application/ld+json">' + jsonMarkup(schema) + '</script>' : '') + '<script defer src="/assets/app.js?v=' + ASSET_VERSION + '"></script></head><body><a class="skip" href="#main">К содержанию</a>' +
