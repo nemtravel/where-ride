@@ -46,3 +46,35 @@ class ReleaseTests(unittest.TestCase):
                     sync.activate(True, self.sha)
                 self.assertEqual((root / 'current').resolve(), old)
                 self.assertEqual(cmd.call_count, 2)
+
+    def test_release_gate_with_mock_github_and_disposable_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / 'releases' / self.sha).mkdir(parents=True)
+            sync.switch(root, root / 'releases' / self.sha)
+            sync.write(root / 'stage', self.sha)
+            sync.write(root / 'production', 'b' * 40)
+            run = dict(self.run_data, id=1, head_sha='b' * 40, created_at='2099-01-01T00:00:00Z')
+            def api(path):
+                if path.startswith('/actions/runs?'):
+                    return {'workflow_runs': [run]}
+                if path.startswith('/actions/workflows/stage.yml'):
+                    return {'workflow_runs': [{'conclusion': 'success'}]}
+                if path == '/actions/runs/1':
+                    return run
+                raise AssertionError(path)
+            with patch.multiple(sync, ROOT=root, STATUS=root, STAGE=root, api=api), \
+                    patch.object(sync, 'passed') as passed, patch.object(sync, 'head') as head, \
+                    patch.object(sync, 'smoke'), patch.object(sync, 'activate') as activate:
+                passed.return_value = False
+                head.return_value = self.sha
+                sync.main()
+                activate.assert_not_called()
+                passed.return_value = True
+                head.return_value = 'c' * 40
+                sync.main()
+                activate.assert_not_called()
+                head.return_value = self.sha
+                sync.main()
+                sync.main()
+                activate.assert_called_once_with(False, self.sha)

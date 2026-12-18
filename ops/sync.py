@@ -10,6 +10,7 @@ import sqlite3
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 ROOT = Path('/opt/katka-pipeline')
@@ -73,7 +74,9 @@ def build(sha):
                     '-p', 'ReadWritePaths=' + tmp, '-p', 'MemoryMax=600M', '-p', 'CPUQuota=80%',
                     '-p', 'TasksMax=80', '-p', 'RuntimeMaxSec=135',
                     '-p', 'InaccessiblePaths=-/etc/katka -/var/lib/private -/opt/katka/journal-backups',
-                    *(['-p', 'PrivateNetwork=yes'] if phase == 'compile' else ['-p', 'IPAddressDeny=localhost link-local']),
+                    *(['-p', 'PrivateNetwork=yes'] if phase == 'compile' else [
+                        '-p', 'IPAddressDeny=127.0.0.0/8', '-p', 'IPAddressDeny=::1/128',
+                        '-p', 'IPAddressDeny=169.254.0.0/16', '-p', 'IPAddressDeny=fe80::/10']),
                     '/bin/bash', str(ROOT / 'build.sh'), phase, sha)
         # Import plain runtime files only. Do not copy hooks, ops scripts, links or node_modules.
         src = base / 'source'
@@ -188,7 +191,8 @@ def main():
             continue
         if (STAGE / 'current').resolve() != STAGE / 'releases' / current:
             continue
-        if not passed(run, 'Authorize') or head('main') != current or head('develop') != current:
+        receipt = ROOT / ('approval-' + str(run['id']))
+        if receipt.exists() or not passed(run, 'Authorize') or head('main') != current or head('develop') != current:
             continue
         stage_runs = api('/actions/workflows/stage.yml/runs?branch=develop&event=push&head_sha=' + current + '&per_page=1')
         if not stage_runs['workflow_runs'] or stage_runs['workflow_runs'][0]['conclusion'] != 'success':
@@ -196,7 +200,7 @@ def main():
         smoke(True)
         if valid_run(api('/actions/runs/' + str(run['id'])), 'production', current, (STATUS / 'stage').stat().st_mtime):
             # Consume a failed approval as well. A retry needs a new, explicit dispatch.
-            (ROOT / ('approval-' + str(run['id']))).touch(exist_ok=False)
+            receipt.touch(exist_ok=False)
             activate(False, current)
         return
 
