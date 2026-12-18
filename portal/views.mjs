@@ -62,7 +62,7 @@ function ridingDetails(resort) {
 function pageShell({ title, description, path, active = path, image, body, map = false, robots, schema, article = false }) {
   const canonical = SITE_URL + path;
   const tabs = topPages.map(({path: href, label}) => '<a href="' + href + '"' + (href === active ? ' aria-current="page"' : '') + '>' + label + '</a>').join('');
-  const trackPage = path !== '/admin';
+  const trackPage = SITE_URL === 'https://katka-katka.ru' && path !== '/admin';
   return '<!doctype html><html lang="ru" id="top"><head><meta charset="utf-8">' + (trackPage ? metrikaScript : '') +
     '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff"><title>' +
     esc(title) + '</title><meta name="description" content="' + esc(description) + '"><link rel="canonical" href="' + esc(canonical) + '"><meta property="og:type" content="' + (article ? 'article' : 'website') +
