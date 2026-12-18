@@ -1,0 +1,78 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {servePortal} from '../portal/node-server.mjs';
+
+test('authors, assignments and article publication', async t => {
+  const origin = 'http://127.0.0.1';
+  const server = await servePortal({port:0, origin, databaseFile:':memory:', authorizeEditor:auth=>auth === 'editor'});
+  await once(server,'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const url = origin + ':' + server.address().port;
+  const api = '/api/admin/journal-authors';
+  const request = async (path, status=200, data, site=origin) => {
+    const headers = {origin:site,authorization:'editor'};
+    const json = data && !(data instanceof FormData);
+    if (json) headers['content-type'] = 'application/json';
+    const result = await fetch(url+path,{method:data?'POST':'GET',headers,body:json?JSON.stringify(data):data});
+    const text = await result.text();
+    assert.equal(result.status,status,path+' '+text.slice(0,200));
+    return text;
+  };
+  const form = fields => {
+    const body = new FormData();
+    for(const [key,value] of Object.entries(fields)) body.set(key,value);
+    return body;
+  };
+  const schema = text => JSON.parse(text.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  const slug = 'author-test';
+  const path = '/zhurnal/'+slug;
+  const existing = '/zhurnal/pervaya-poezdka';
+  const profile = {firstName:'Ирина',lastName:'Тестовая',bio:'Катается на лыжах.\n\nПишет <про снег>.'};
+  const image = new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR4sAAAAASUVORK5CYII=','base64')],{type:'image/png'});
+  assert.equal((await fetch(url+api)).status,401);
+  assert.equal((await fetch(url+api,{method:'POST',body:form(profile)})).status,401);
+  await request(api,403,form(profile),'https://other.invalid');
+  await request(api,400,form({...profile,bio:'  '}));
+  await request(api,415,form({...profile,image:new Blob(['invalid'],{type:'image/png'})}));
+  assert.match(await request(existing), /Редакция katka/);
+  const {editorPath} = JSON.parse(await request(api,201,form({...profile,image})));
+  const id = new URL(editorPath,url).searchParams.get('id');
+  const current = async () => (await request(editorPath)).match(/name="revision" value="([^"]+)"/)[1];
+  const revision = await current();
+  assert.equal(JSON.parse(await request(api))[0].id,id);
+  const item = {kind:'guide',slug,title:'Тест автора',seoTitle:'Тест автора',description:'Статья',body:'Проверяем автора.',category:'kurorty',authorId:id};
+  await request('/api/admin/pages',400,{...item,authorId:'missing'});
+  await request('/api/admin/pages',201,item);
+  await request('/api/admin/pages',409,item);
+  const published = await request(path);
+  assert.ok(published.includes('Катается на лыжах. Пишет &lt;про снег&gt;.'));
+  const article = schema(published);
+  assert.equal(article.author['@type'],'Person');
+  assert.equal(article.author.name,'Ирина Тестовая');
+  assert.equal(article.dateModified,undefined);
+  const avatar = new URL(article.author.image);
+  const photo = await fetch(url+avatar.pathname+avatar.search);
+  assert.equal(photo.headers.get('content-type'),'image/png');
+  assert.deepEqual(await photo.arrayBuffer(),await image.arrayBuffer());
+  await request(api,200,form({article:slug,authorId:id}));
+  assert.equal(schema(await request(path)).dateModified,undefined);
+  await request(api,400,form({article:slug,authorId:'unknown'}));
+  await request(api,200,form({article:'pervaya-poezdka',authorId:id}));
+  assert.ok(schema(await request(existing)).dateModified);
+  await request(api,200,form({...profile,id,revision,lastName:'Новая'}));
+  await request(api,409,form({...profile,id,revision}));
+  for (const p of [existing,path]) {
+    const author = schema(await request(p)).author;
+    assert.equal(author.name,'Ирина Новая');
+    assert.ok(author.image);
+  }
+  await request(api,200,form({...profile,id,revision:await current(),remove:'1'}));
+  assert.match(await request(path),/>ИТ<\/span>/);
+  await request(avatar.pathname,404);
+  await request(api,200,form({article:slug,authorId:''}));
+  const unassigned = schema(await request(path));
+  assert.equal(unassigned.author['@type'],'Organization');
+  assert.ok(unassigned.dateModified);
+  assert.equal(schema(await request(existing)).author.name,'Ирина Тестовая');
+});

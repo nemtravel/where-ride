@@ -2,56 +2,68 @@ const adminHeaders = {'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noi
 const adminJson = (data, status) => json(data, status, adminHeaders);
 const articleInputLimit = 65536;
 
-function canPublish(request, env) {
-  const ownerEmail = typeof env.EDITOR_EMAIL === 'string' ? env.EDITOR_EMAIL.trim().toLowerCase() : '';
-  const email = request.headers.get('oai-authenticated-user-email')?.trim().toLowerCase();
-  return Boolean(ownerEmail && email === ownerEmail && request.headers.get('oai-authenticated-user-id'));
+function canPublish(env) {
+  return env.isEditor === true;
 }
 
-function adminPage(request, env, path) {
+async function adminPage(request, env, path) {
   const responseHeaders = {
     ...textHeaders, ...adminHeaders, 'Content-Type': 'text/html; charset=utf-8',
-    'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:"
+    'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data:"
   };
-  if (!canPublish(request, env)) {
-    if (path === '/admin' && !request.headers.get('oai-authenticated-user-id')) {
-      return new Response(null, {status: 302, headers: {...responseHeaders, Location: '/signin-with-chatgpt?return_to=%2Fadmin'}});
-    }
-    return new Response(notFound(), {status: 404, headers: responseHeaders});
-  }
+  if (!canPublish(env)) return new Response(notFound(), {status: 404, headers: responseHeaders});
   if (path === '/redaktsiya') return new Response(null, {status: 302, headers: {...responseHeaders, Location: '/admin'}});
-  return new Response(editorPage(), {headers: responseHeaders});
+  const params = new URL(request.url).searchParams;
+  const section = params.get('section');
+  if (section === 'authors') return new Response(await authorsEditor(env, params), {headers:responseHeaders});
+  if (section === 'pages') return new Response(await staticPagesEditor(env, params), {headers:responseHeaders});
+  const page = section === 'journal' ? await journalEditorPage(env, params) : section === 'home' || section === 'resorts'
+    ? photoEditorPage(section, params.get('resort'), await listPhotoEdits(env)) : editorPage(await journalCategories(env), await journalAuthors(env));
+  return new Response(page, {headers: responseHeaders});
 }
 
-async function readArticleInput(request) {
-  if (Number(request.headers.get('content-length')) > articleInputLimit) throw new RangeError();
+async function readEditorBody(request, limit) {
+  if (Number(request.headers.get('content-length')) > limit) throw new RangeError();
   if (!request.body) throw new SyntaxError();
   const reader = request.body.getReader();
-  const decoder = new TextDecoder('utf-8', {fatal: true});
+  const chunks = [];
   let bytes = 0;
-  let content = '';
   try {
     for (;;) {
       const {done, value} = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > articleInputLimit) {
+      if (bytes > limit) {
         await reader.cancel();
         throw new RangeError();
       }
-      content += decoder.decode(value, {stream: true});
+      chunks.push(value);
     }
-    return JSON.parse(content + decoder.decode());
+    return new Blob(chunks);
   } finally {
     reader.releaseLock();
   }
 }
 
+function isSameSiteEditorRequest(request) {
+  const site = request.headers.get('sec-fetch-site');
+  return request.headers.get('origin') === new URL(request.url).origin && (!site || site === 'same-origin');
+}
+
+function articleBodyError(body) {
+  if (body.length > 15000) return 'Текст должен содержать не более 15 000 знаков.';
+  const blocks = markdown.parse(body, {});
+  const headings = blocks.filter(block => block.type === 'heading_open');
+  const hasContent = blocks.some(block => ['paragraph_open', 'table_open', 'fence', 'code_block'].includes(block.type));
+  if (!hasContent || (headings.length && headings[0].tag !== 'h2') || headings.some(block => block.tag !== 'h2' && block.tag !== 'h3')) {
+    return 'Добавьте текст. Если нужны заголовки, начните с H2 (##), для подразделов используйте H3 (###).';
+  }
+  return '';
+}
+
 async function publish(request, env) {
-  if (!canPublish(request, env)) return adminJson({error: 'Доступ закрыт.'}, 403);
-  const origin = request.headers.get('origin');
-  const fetchSite = request.headers.get('sec-fetch-site');
-  if (origin !== new URL(request.url).origin || (fetchSite && fetchSite !== 'same-origin')) {
+  if (!canPublish(env)) return adminJson({error: 'Доступ закрыт.'}, 403);
+  if (!isSameSiteEditorRequest(request)) {
     return adminJson({error: 'Откройте редакцию по адресу сайта.'}, 403);
   }
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
@@ -60,7 +72,8 @@ async function publish(request, env) {
   if (!env.DB) return adminJson({error: 'Хранилище редакции временно недоступно.'}, 503);
   let input;
   try {
-    input = await readArticleInput(request);
+    const body = await readEditorBody(request, articleInputLimit);
+    input = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(await body.arrayBuffer()));
   } catch (error) {
     return error instanceof RangeError
       ? adminJson({error: 'Материал слишком длинный.'}, 413)
@@ -68,7 +81,7 @@ async function publish(request, env) {
   }
   if (!input || typeof input !== 'object') return adminJson({error:'Проверьте данные публикации.'}, 400);
   const field = (name) => typeof input[name] === 'string' ? input[name].trim() : '';
-  const item = Object.fromEntries(['kind','slug','title','seoTitle','description','body','resort','source'].map(name => [name, field(name)]));
+  const item = Object.fromEntries(['kind','slug','title','seoTitle','description','body','resort','source','category'].map(name => [name, field(name)]));
   if (!['news','guide'].includes(item.kind) || item.slug.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)) {
     return adminJson({error:'Выберите раздел и укажите адрес латиницей.'}, 400);
   }
@@ -84,21 +97,28 @@ async function publish(request, env) {
       return adminJson({error:'Укажите корректную ссылку на источник.'}, 400);
     }
   }
-  const blocks = parseBody(item.body);
-  const firstSection = blocks.find(block => block.level > 0);
-  if ((firstSection && firstSection.level !== 2) || !blocks.some(block => block.level === 0) || item.body.length > 15000 || /^#(?:\s|$)|^#{4,}/m.test(item.body)) {
-    return adminJson({error:'Добавьте текст. Если нужны заголовки, начните с H2 (##), для подразделов используйте H3 (###).'}, 400);
-  }
+  const bodyError = articleBodyError(item.body);
+  if (bodyError) return adminJson({error:bodyError}, 400);
   if (stockArticles.some(a => a.kind === item.kind && a.slug === item.slug)) return adminJson({error:'Страница с таким адресом уже существует.'}, 409);
+  const category = item.kind === 'guide' ? item.category : '';
+  if (category && !(await journalCategories(env)).some(entry => entry.slug === category)) return adminJson({error:'Выберите категорию из списка.'}, 400);
+  const authorId = item.kind === 'guide' ? field('authorId') : '';
+  if (authorId && !await authorExists(env.DB, authorId)) return adminJson({error:'Выберите автора из списка.'}, 400);
   const date = new Intl.DateTimeFormat('sv-SE', {year:'numeric', month:'2-digit', day:'2-digit', timeZone:'Europe/Moscow'}).format(new Date());
   try {
-    const result = await env.DB.prepare('INSERT INTO articles (kind, slug, title, seo_title, description, body, resort, source, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(kind, slug) DO NOTHING')
-      .bind(item.kind, item.slug, item.title, item.seoTitle, item.description, item.body, item.resort || null, item.source || null, date).run();
-    if (result.meta.changes !== 1) return adminJson({error:'Страница с таким адресом уже существует.'}, 409);
+    const insert = 'INSERT INTO articles (kind, slug, title, seo_title, description, body, resort, source, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+    const statement = env.DB.prepare(category || authorId ? insert : insert + ' ON CONFLICT(kind, slug) DO NOTHING')
+      .bind(item.kind, item.slug, item.title, item.seoTitle, item.description, item.body, item.resort || null, item.source || null, date);
+    const statements = [statement];
+    if (category) statements.push(categoryAssignment(env.DB, item.slug, category));
+    if (authorId) statements.push(authorAssignment(env.DB, item.slug, authorId));
+    if (statements.length > 1) await env.DB.batch(statements);
+    else if ((await statement.run()).meta.changes !== 1) return adminJson({error:'Страница с таким адресом уже существует.'}, 409);
   } catch (error) {
+    if ((category || authorId) && /UNIQUE constraint failed: articles\.kind, articles\.slug/i.test(error?.message || '')) return adminJson({error:'Страница с таким адресом уже существует.'}, 409);
     console.error('Article publication failed', error?.message);
     return adminJson({error:'Сохранить публикацию не удалось. Попробуйте позже.'}, 503);
   }
-  return adminJson({path:articlePath(item)}, 201);
+  return adminJson({path:articlePath(item), editorPath:item.kind === 'guide' ? journalEditorUrl(item.slug) : null}, 201);
 }
 

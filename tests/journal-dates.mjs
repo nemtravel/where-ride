@@ -1,0 +1,97 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {mkdtemp, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {servePortal} from '../portal/node-server.mjs';
+
+test('journal creation, real edits, no-op writes and Moscow calendar days', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'katka-dates-'));
+  const databaseFile = join(dir, 'journal.sqlite');
+  const origin = 'http://127.0.0.1';
+  const server = await servePortal({port:0, origin, databaseFile, authorizeEditor:()=>true});
+  await once(server, 'listening');
+  const db = new DatabaseSync(databaseFile);
+  t.after(async () => {
+    db.close();
+    await new Promise(resolve => server.close(resolve));
+    await rm(dir, {recursive:true, force:true});
+  });
+  const url = origin + ':' + server.address().port;
+  const slug = 'test-dates';
+  const path = '/zhurnal/' + slug;
+  const body = 'Проверяем даты в журнале.';
+  async function request(target, data, status = 200) {
+    const headers = {origin};
+    if (data && !(data instanceof FormData)) headers['content-type'] = 'application/json';
+    const result = await fetch(url + target, {method:data === null ? 'DELETE' : data ? 'POST' : 'GET', headers,
+      body:data instanceof FormData ? data : data ? JSON.stringify(data) : undefined});
+    const text = await result.text();
+    assert.equal(result.status, status, target + ' ' + text.slice(0,200));
+    return text;
+  }
+  const assign = category => request('/api/admin/journal-categories', {action:'assign', article:slug, category});
+  const save = (text, revision='') => request('/api/admin/journal-text', {article:slug, body:text, revision});
+  const photo = '/api/admin/journal-photos?article=' + slug + '&placement=cover';
+  const upload = alt => {
+    const form = new FormData();
+    form.set('image', new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR4sAAAAASUVORK5CYII=', 'base64')],{type:'image/png'}),'one.png');
+    form.set('alt', alt);
+    return request(photo, form, 201);
+  };
+  await request('/api/admin/pages', {kind:'guide',slug,title:'Тест дат',seoTitle:'Тест дат',description:'Статья',body,category:'kurorty'},201);
+  const created = db.prepare('SELECT date FROM articles WHERE slug = ?').get(slug).date;
+  const check = async () => {
+    const text = await request(path);
+    assert.ok(text.includes('Создано <time datetime="' + created + '">'));
+    assert.ok(text.includes('"datePublished":"' + created + '"'));
+    const modified = text.match(/Обновлено <time datetime="([^"]+)">/)?.[1];
+    assert.equal(text.match(/"dateModified":"([^"]+)"/)?.[1], modified);
+    assert.ok((await request('/sitemap.xml')).includes(path+'</loc><lastmod>'+(modified || created)+'</lastmod>'));
+    return modified;
+  };
+  assert.equal(await check(), undefined);
+  await save(body);
+  await assign('kurorty');
+  await request(photo, null);
+  assert.equal(await check(), undefined);
+  await upload('Первое фото');
+  const first = await check();
+  assert.ok(first);
+  assert.ok((await request(path)).includes(body));
+  await upload('Первое фото');
+  assert.equal(await check(), first);
+  await upload('Другая подпись');
+  const second = await check();
+  assert.ok(second > first);
+  await request(photo, null);
+  const third = await check();
+  assert.ok(third > second);
+  await assign('');
+  const removed = await check();
+  assert.ok(removed > third);
+  await assign('');
+  assert.equal(await check(), removed);
+  await assign('planirovanie');
+  const assigned = await check();
+  assert.ok(assigned > removed);
+  await assign('kurorty');
+  const changed = await check();
+  assert.ok(changed > assigned);
+  await assign('kurorty');
+  assert.equal(await check(),changed);
+  const revised = body + ' Правка.';
+  const {revision} = JSON.parse(await save(revised));
+  const edited = await check();
+  assert.ok(edited > changed);
+  await save(revised, revision);
+  assert.equal(await check(), edited);
+  await upload('Новая обложка');
+  assert.ok(await check() > edited);
+  assert.ok((await request(path)).includes(revised));
+  for (const page of ['/zhurnal', '/admin?section=journal', '/zhurnal/kategoriya/kurorty']) assert.match(await request(page), /Обновлено <time/);
+  db.prepare('INSERT INTO journal_article_edits VALUES (?,?,?,?)').run('pervaya-poezdka',body,'old','2026-12-10T21:15:00.000Z');
+  assert.match(await request('/zhurnal/pervaya-poezdka'), /Обновлено <time datetime="2026-12-10T21:15:00.000Z">11 декабря 2026<\/time>/);
+});
