@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Katka CI results and publish approved releases
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -B /opt/katka-pipeline/sync.py
+TimeoutStartSec=480
+UMask=0022

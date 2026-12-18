@@ -1,0 +1,23 @@
+[Unit]
+Description=Katka isolated preview
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/katka-stage/current
+ExecStart=/opt/katka/bin/node /opt/katka-stage/current/portal/server.mjs
+EnvironmentFile=/etc/katka/stage.env
+DynamicUser=yes
+StateDirectory=katka-stage
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=-/var/lib/katka -/opt/katka/journal-backups -/etc/katka
+MemoryMax=380M
+CPUQuota=65%
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

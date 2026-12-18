@@ -43,3 +43,8 @@ yarn-error.log*
 
 # OS metadata
 .DS_Store
+
+# Local databases and test caches
+*.sqlite
+*.sqlite-*
+__pycache__/

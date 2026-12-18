@@ -1,0 +1,46 @@
+name: Katka Stage
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop, main]
+permissions:
+  contents: read
+concurrency:
+  group: stage-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: node --test tests/*.mjs
+      - run: python3 -m unittest discover -s ops
+  verify:
+    name: Verify stage
+    if: github.event_name == 'push'
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions: {}
+    steps:
+      - name: Confirm the tested revision is live on stage
+        run: |
+          for i in {1..50}; do
+            if [ "$(curl -fsS --max-time 8 https://katka-katka.ru:8443/__version)" = "$GITHUB_SHA" ]; then
+              echo "Проверить [стенд](https://katka-katka.ru:8443/) · версия \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
