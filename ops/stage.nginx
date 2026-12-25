@@ -1,8 +1,20 @@
 server {
-    listen 8443 ssl;
-    server_name katka-katka.ru;
-    ssl_certificate /etc/letsencrypt/live/katka-katka.ru/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/katka-katka.ru/privkey.pem;
+    listen 80;
+    server_name stage.katka-katka.ru;
+    add_header X-Robots-Tag "noindex, nofollow, noarchive" always;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/katka-acme;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+    location / { return 302 https://stage.katka-katka.ru$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    server_name stage.katka-katka.ru;
+    ssl_certificate /etc/letsencrypt/live/stage.katka-katka.ru/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/stage.katka-katka.ru/privkey.pem;
     include /etc/letsencrypt/options-ssl-nginx.conf;
     add_header X-Robots-Tag "noindex, nofollow, noarchive" always;
     add_header Cache-Control "private, no-store" always;

@@ -74,7 +74,7 @@ function pageShell({ title, description, path, active = path, image, body, map =
     '<link rel="stylesheet" href="/assets/styles.css?v=' + ASSET_VERSION + '">' +
     (map ? '<link rel="stylesheet" href="/assets/leaflet.css"><script defer src="/assets/leaflet.js"></script>' : '') +
     (schema ? '<script type="application/ld+json">' + jsonMarkup(schema) + '</script>' : '') + '<script defer src="/assets/app.js?v=' + ASSET_VERSION + '"></script></head><body>' +
-    (SITE_URL === 'https://katka-katka.ru:8443' ? '<aside style="background:#d7f44d;color:#121513;padding:7px 12px;text-align:center;font:600 14px/1.5 system-ui">Тестовый стенд · <a style="color:inherit;text-decoration:underline" href="/__version">Номер версии</a></aside>' : '') +
+    (SITE_URL === 'https://stage.katka-katka.ru' ? '<aside style="background:#d7f44d;color:#121513;padding:7px 12px;text-align:center;font:600 14px/1.5 system-ui">Тестовый стенд · <a style="color:inherit;text-decoration:underline" href="/__version">Номер версии</a></aside>' : '') +
     (trackPage ? metrikaPixel : '') + '<a class="skip" href="#main">К содержанию</a>' +
     '<header class="site-header"><div class="wrap header-inner"><a class="brand" href="/" aria-label="' + esc(SITE_NAME) + ', главная">' + brandIcon + brandLabel + '</a><nav aria-label="Разделы портала">' + tabs +
     '</nav><a class="header-search" href="/#catalog" data-search-link aria-label="Поиск по каталогу">' + icon('search') + '<span>Поиск</span></a></div></header>' +

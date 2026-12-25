@@ -16,7 +16,7 @@ else
   node --check dist/server/index.js
   node --test tests/*.mjs
   cp dist/server/index.js ../production.js
-  GDEKATATSYA_SITE_URL=https://katka-katka.ru:8443 node portal/build.mjs
+  GDEKATATSYA_SITE_URL=https://stage.katka-katka.ru node portal/build.mjs
   node --check dist/server/index.js
   node --check portal/server.mjs
   node --check portal/node-server.mjs

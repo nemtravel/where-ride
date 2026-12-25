@@ -100,7 +100,7 @@ def build(sha):
 
 def smoke(stage):
     url = 'http://127.0.0.1:' + ('4174' if stage else '4173')
-    expected = 'https://katka-katka.ru' + (':8443' if stage else '')
+    expected = 'https://stage.katka-katka.ru' if stage else 'https://katka-katka.ru'
     for i in range(12):
         try:
             with urllib.request.urlopen(url + '/', timeout=4) as response:

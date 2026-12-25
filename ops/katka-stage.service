@@ -6,6 +6,7 @@ After=network.target
 WorkingDirectory=/opt/katka-stage/current
 ExecStart=/opt/katka/bin/node /opt/katka-stage/current/portal/server.mjs
 EnvironmentFile=/etc/katka/stage.env
+EnvironmentFile=-/opt/katka-stage/current/preview-origin.env
 DynamicUser=yes
 StateDirectory=katka-stage
 UMask=0077
