@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import worker, {legacyJournalPhotoSections} from '../dist/server/index.js';
 
-const editorRoutes = new Set(['/admin', '/redaktsiya', '/api/admin/pages', '/api/admin/photos', '/api/admin/journal-photos', '/api/admin/markdown', '/api/admin/journal-categories', '/api/admin/journal-text', '/api/admin/journal-authors', '/api/admin/static-pages']);
+const editorRoutes = new Set(['/admin', '/redaktsiya', '/api/admin/news-import', '/api/admin/pages', '/api/admin/photos', '/api/admin/journal-photos', '/api/admin/markdown', '/api/admin/journal-categories', '/api/admin/journal-text', '/api/admin/journal-authors', '/api/admin/static-pages']);
 
 async function openDatabase(file) {
   const migrations = [
@@ -19,6 +19,7 @@ async function openDatabase(file) {
     ['static_pages', '0007_static_pages.sql'],
     ['journal_updates', '0008_journal_updates.sql'],
     ['journal_authors', '0009_journal_authors.sql'],
+    ['news_inbox', '0010_news_inbox.sql'],
   ];
   const sqlite = new DatabaseSync(file);
   sqlite.exec('PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE;');

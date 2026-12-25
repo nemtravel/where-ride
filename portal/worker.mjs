@@ -44,6 +44,7 @@ const homeCoverImages = new Map([...HOME_COVER.mobile, HOME_COVER.desktop].map((
 async function siteFetch(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
+  if (path === '/api/admin/news-import') return newsImportRequest(request, env);
   if (path === authorsApi) return authorRequest(request, env);
   if (path === staticPageEndpoint) {
     if (request.method === 'POST') return saveStaticPage(request, env);

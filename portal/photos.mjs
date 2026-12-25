@@ -161,6 +161,7 @@ const editorResorts = [...catalogResorts].sort((a, b) => a.name.localeCompare(b.
 function editorShell(section, description, body) {
   const tabs = [
     ['articles', '/admin', 'Публикации'],
+    ['news-import', '/admin?section=news-import', 'Новости из таблицы'],
     ['journal', '/admin?section=journal', 'Журнал'],
     ['authors', authorsPath, 'Авторы'],
     ['pages', staticPageEditorPath, 'Страницы'],

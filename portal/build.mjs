@@ -50,9 +50,9 @@ for (const {resorts: pair} of comparisonPairs) {
 }
 const data = Object.entries({ SITE_NAME, SITE_URL, heroPhoto, resorts, cities, cityGroup, cityResorts, pisteLengths, pisteNotes, mountainStats, ridingProfiles, skiPasses, guides, news, topPages, homeFaq, ridingFaq, comparisonPairs }).map(([name,value]) => 'const '+name+' = '+JSON.stringify(value)+';');
 const helpers = [resortPath, articlePath, dateLabel, resortCount].map(fn => 'const '+fn.name+' = '+fn.toString()+';');
-const [css, js, leafletCss, leafletJs, views, catalogViews, comparisons, weatherData, weather, updates, admin, photos, journal, categories, authors, staticPages, skiPassViews, worker] = await Promise.all([
+const [css, js, leafletCss, leafletJs, views, catalogViews, comparisons, weatherData, weather, updates, admin, newsImport, photos, journal, categories, authors, staticPages, skiPassViews, worker] = await Promise.all([
   'portal/styles.css', 'portal/browser.js', 'portal/vendor/leaflet/leaflet.css', 'portal/vendor/leaflet/leaflet.js',
-  'portal/views.mjs', 'portal/catalog-views.mjs', 'portal/comparisons.mjs', 'portal/weather-data.mjs', 'portal/weather.mjs', 'portal/updates.mjs', 'portal/admin.mjs', 'portal/photos.mjs', 'portal/journal.mjs', 'portal/categories.mjs', 'portal/authors.mjs', 'portal/static-pages.mjs', 'portal/ski-passes.mjs', 'portal/worker.mjs'
+  'portal/views.mjs', 'portal/catalog-views.mjs', 'portal/comparisons.mjs', 'portal/weather-data.mjs', 'portal/weather.mjs', 'portal/updates.mjs', 'portal/admin.mjs', 'portal/news-import.mjs', 'portal/photos.mjs', 'portal/journal.mjs', 'portal/categories.mjs', 'portal/authors.mjs', 'portal/static-pages.mjs', 'portal/ski-passes.mjs', 'portal/worker.mjs'
 ].map(read));
 const markdownBundle = await readFile(new URL('./browser/markdown-it.umd.min.js', import.meta.resolve('markdown-it')), 'utf8');
 const [yandexVerification, yandexCustomDomainVerification, googleVerification] = await Promise.all([
@@ -75,4 +75,4 @@ const assets = Object.entries({
 await mkdir(new URL('dist/server/',root), {recursive:true});
 const markdown = 'const markdown = (() => { const module = {exports:{}}; const exports = module.exports;\n' + markdownBundle +
   '\nreturn module.exports({html:false}); })();';
-await writeFile(new URL('dist/server/index.js',root), [...data,'const catalogResorts = [...resorts, ...cityResorts];',...helpers,...assets,markdown,views,catalogViews,comparisons,weatherData,weather,updates,admin,photos,journal,categories,authors,staticPages,skiPassViews,worker,'export { SITE_URL, legacyJournalPhotoSections };'].join('\n'));
+await writeFile(new URL('dist/server/index.js',root), [...data,'const catalogResorts = [...resorts, ...cityResorts];',...helpers,...assets,markdown,views,catalogViews,comparisons,weatherData,weather,updates,admin,newsImport,photos,journal,categories,authors,staticPages,skiPassViews,worker,'export { SITE_URL, legacyJournalPhotoSections };'].join('\n'));

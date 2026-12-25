@@ -1459,3 +1459,41 @@ for (const form of $$('[data-editor-photo]')) {
     if (window.confirm(reset.textContent.trim() + '?')) changePhoto('DELETE');
   });
 }
+
+const newsInbox = $('#news-inbox');
+if (newsInbox) {
+  const status = $('[role=status]', newsInbox);
+  async function sendNews(payload) {
+    const buttons = $$('button', newsInbox);
+    buttons.forEach(button => button.disabled = true);
+    status.textContent = 'Проверяем данные…';
+    try {
+      const response = await fetch('/api/admin/news-import', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({revision:newsInbox.dataset.revision,...payload})
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      location.reload();
+    } catch (error) {
+      status.textContent = error instanceof SyntaxError ? 'Проверьте вход в редакцию и размер файла.' : error.message;
+      buttons.forEach(button => button.disabled = false);
+    }
+  }
+  $('[data-sync]',newsInbox).addEventListener('click',async () => {
+    const file = $('input[type=file]',newsInbox).files[0];
+    if (!file) return void (status.textContent = 'Выберите файл CSV или TSV.');
+    if (file.size > 4*1024*1024) return void (status.textContent = 'Файл больше 4 МБ.');
+    if (newsInbox.dataset.revision && !confirm('Заменить список для проверки данными из файла?')) return;
+    try { await sendNews({action:'sync',csv:await file.text()}); }
+    catch { status.textContent = 'Не удалось прочитать файл.'; }
+  });
+  newsInbox.addEventListener('submit', event => {
+    event.preventDefault();
+    const lines = new FormData(newsInbox).getAll('line').map(Number);
+    if (!lines.length) return void (status.textContent = 'Выберите хотя бы одну новость.');
+    if (confirm('Опубликовать на ' + location.hostname + ' выбранные новости (' + lines.length + ')?')) {
+      sendNews({action:'publish',lines});
+    }
+  });
+}

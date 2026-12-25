@@ -15,6 +15,7 @@ async function adminPage(request, env, path) {
   if (path === '/redaktsiya') return new Response(null, {status: 302, headers: {...responseHeaders, Location: '/admin'}});
   const params = new URL(request.url).searchParams;
   const section = params.get('section');
+  if (section === 'news-import') return new Response(await newsImportEditor(env), {headers:responseHeaders});
   if (section === 'authors') return new Response(await authorsEditor(env, params), {headers:responseHeaders});
   if (section === 'pages') return new Response(await staticPagesEditor(env, params), {headers:responseHeaders});
   const page = section === 'journal' ? await journalEditorPage(env, params) : section === 'home' || section === 'resorts'
@@ -61,6 +62,31 @@ function articleBodyError(body) {
   return '';
 }
 
+function publicationError(item) {
+  if (!['news','guide'].includes(item.kind) || item.slug.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)) {
+    return 'Выберите раздел и укажите адрес латиницей.';
+  }
+  if (!item.title || item.title.length > 120 || !item.seoTitle || item.seoTitle.length > 120 || !item.description || item.description.length > 220) {
+    return 'Заполните H1, SEO title и SEO description в пределах длины полей.';
+  }
+  if (item.resort && !catalogResorts.some(r => r.slug === item.resort)) return 'Выберите курорт из списка.';
+  if (item.source) {
+    try {
+      const source = new URL(item.source);
+      if (!['https:','http:'].includes(source.protocol) || source.username || source.password || item.source.length > 1000) throw new Error();
+    } catch {
+      return 'Укажите корректную ссылку на источник.';
+    }
+  }
+  return articleBodyError(item.body);
+}
+
+function insertPublication(db, item, date, strict) {
+  const insert = 'INSERT INTO articles (kind, slug, title, seo_title, description, body, resort, source, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+  return db.prepare(strict ? insert : insert + ' ON CONFLICT(kind, slug) DO NOTHING')
+    .bind(item.kind, item.slug, item.title, item.seoTitle, item.description, item.body, item.resort || null, item.source || null, date);
+}
+
 async function publish(request, env) {
   if (!canPublish(env)) return adminJson({error: 'Доступ закрыт.'}, 403);
   if (!isSameSiteEditorRequest(request)) {
@@ -82,23 +108,8 @@ async function publish(request, env) {
   if (!input || typeof input !== 'object') return adminJson({error:'Проверьте данные публикации.'}, 400);
   const field = (name) => typeof input[name] === 'string' ? input[name].trim() : '';
   const item = Object.fromEntries(['kind','slug','title','seoTitle','description','body','resort','source','category'].map(name => [name, field(name)]));
-  if (!['news','guide'].includes(item.kind) || item.slug.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)) {
-    return adminJson({error:'Выберите раздел и укажите адрес латиницей.'}, 400);
-  }
-  if (!item.title || item.title.length > 120 || !item.seoTitle || item.seoTitle.length > 120 || !item.description || item.description.length > 220) {
-    return adminJson({error:'Заполните H1, SEO title и SEO description в пределах длины полей.'}, 400);
-  }
-  if (item.resort && !catalogResorts.some(r => r.slug === item.resort)) return adminJson({error:'Выберите курорт из списка.'}, 400);
-  if (item.source) {
-    try {
-      const source = new URL(item.source);
-      if (!['https:','http:'].includes(source.protocol) || source.username || source.password || item.source.length > 1000) throw new Error();
-    } catch {
-      return adminJson({error:'Укажите корректную ссылку на источник.'}, 400);
-    }
-  }
-  const bodyError = articleBodyError(item.body);
-  if (bodyError) return adminJson({error:bodyError}, 400);
+  const error = publicationError(item);
+  if (error) return adminJson({error}, 400);
   if (stockArticles.some(a => a.kind === item.kind && a.slug === item.slug)) return adminJson({error:'Страница с таким адресом уже существует.'}, 409);
   const category = item.kind === 'guide' ? item.category : '';
   if (category && !(await journalCategories(env)).some(entry => entry.slug === category)) return adminJson({error:'Выберите категорию из списка.'}, 400);
@@ -106,9 +117,7 @@ async function publish(request, env) {
   if (authorId && !await authorExists(env.DB, authorId)) return adminJson({error:'Выберите автора из списка.'}, 400);
   const date = new Intl.DateTimeFormat('sv-SE', {year:'numeric', month:'2-digit', day:'2-digit', timeZone:'Europe/Moscow'}).format(new Date());
   try {
-    const insert = 'INSERT INTO articles (kind, slug, title, seo_title, description, body, resort, source, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
-    const statement = env.DB.prepare(category || authorId ? insert : insert + ' ON CONFLICT(kind, slug) DO NOTHING')
-      .bind(item.kind, item.slug, item.title, item.seoTitle, item.description, item.body, item.resort || null, item.source || null, date);
+    const statement = insertPublication(env.DB, item, date, category || authorId);
     const statements = [statement];
     if (category) statements.push(categoryAssignment(env.DB, item.slug, category));
     if (authorId) statements.push(authorAssignment(env.DB, item.slug, authorId));
