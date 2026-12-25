@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           [[ "$REV" =~ ^[0-9a-f]{40}$ ]]
           repo="repos/$GITHUB_REPOSITORY"
-          test "$(curl -fsS --max-time 15 https://katka-katka.ru:8443/__version)" = "$REV"
+          test "$(curl -fsS --max-time 15 https://stage.katka-katka.ru/__version)" = "$REV"
           test "$(gh api "$repo/git/ref/heads/develop" --jq .object.sha)" = "$REV"
           test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           test "$(gh api "$repo/actions/workflows/stage.yml/runs?branch=develop&event=push&head_sha=$REV&per_page=1" --jq '.workflow_runs[0].conclusion')" = success
@@ -45,7 +45,7 @@ jobs:
           REV: ${{ inputs.revision }}
         run: |
           for i in {1..50}; do
-            if [ "$(curl -fsS --max-time 8 https://katka-katka.ru:8443/__released)" = "$REV" ]; then
+            if [ "$(curl -fsS --max-time 8 https://stage.katka-katka.ru/__released)" = "$REV" ]; then
               curl -fsS --max-time 15 https://katka-katka.ru/ -o /dev/null
               echo "Опубликовано на [katka-katka.ru](https://katka-katka.ru/) · $REV" >> "$GITHUB_STEP_SUMMARY"
               exit 0
