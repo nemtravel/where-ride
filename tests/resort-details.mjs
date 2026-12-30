@@ -64,3 +64,45 @@ test('every displayed ski price has exactly one prefix, ratings and missing pric
     if (path === '/' || path === '/goroda' || path.startsWith('/sravnenie/')) assert.ok(amounts.length > 0, path);
   }
 });
+
+test('resort links open the advertised comparison, including curated pairs and local alternatives', async () => {
+  const checked = new Set();
+  for (const resort of [...resorts, ...cityResorts]) {
+    const page = await read(resortPath(resort.slug));
+    const widget = page.match(/<section id="comparisons"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.ok(widget, resort.slug);
+    const links = [...widget.matchAll(/class="regional-pair" href="([^"]+)"/g)].map(m => m[1]);
+    assert.ok(links.length >= 1 && links.length <= 3, resort.slug);
+    const allLinks = [...widget.matchAll(/href="(\/sravnenie\/[^"]+)"/g)].map(m => m[1]);
+    assert.equal(new Set(allLinks).size, allLinks.length);
+    for (const path of allLinks) {
+      const pair = path.split('/').pop().split('-ili-');
+      assert.equal(pair.length, 2);
+      assert.ok(pair.includes(resort.slug) && pair[0] !== pair[1], path);
+      if (checked.has(path)) continue;
+      const comparison = await read(path);
+      for (const slug of pair) assert.ok(comparison.includes('class="compare-resort-title" href="' + resortPath(slug) + '"'), path);
+      assert.match(comparison, /Перепад высот/);
+      checked.add(path);
+    }
+    if (resort.slug === 'inya') {
+      assert.deepEqual(links, ['/sravnenie/belokurikha-ili-inya', '/sravnenie/inya-ili-sheregesh', '/sravnenie/inya-ili-krutaya-gorka']);
+      assert.match(widget, /Соседние регионы/);
+    }
+    if (resort.slug === 'bolshoy-vudyavr') {
+      assert.doesNotMatch(widget, /Соседние регионы/);
+      assert.deepEqual(links, ['/sravnenie/bolshoy-vudyavr-ili-kukisvumchorr']);
+    }
+    if (resort.slug === 'manzherok') assert.ok(links.includes('/sravnenie/sheregesh-ili-manzherok'));
+    assert.doesNotMatch(page, /Сроки сезона зависят от погоды|верхняя отметка зоны катания|<p class="piste-note"><\/p>/);
+  }
+});
+
+test('Inya lists verified winter tariffs, access and slope information without a generic stats caption', async () => {
+  const page = (await read('/gornolyzhnye/inya')).replaceAll(' ', ' ');
+  assert.doesNotMatch(page, /class="piste-note"/);
+  assert.match(page, /Самая длинная<\/dt><dd>Уточняется/);
+  for (const text of ['трасса № 3', 'href="tel:+79039315980"', 'Детям до 10 лет', 'Прокат на час',
+    'от 150 ₽', 'от 180 ₽', 'от 1 300 ₽', 'от 450 ₽', 'от 2 600 ₽']) assert.ok(page.includes(text), text);
+  assert.match(await read('/gornolyzhnye/sheregesh'), /class="piste-note">Перепад указан для трассы «Панорама»/);
+});

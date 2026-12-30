@@ -35,10 +35,25 @@ function comparisonPairLinks(pairs) {
     esc(comparisonPairName(pair.resorts)) + '</a></li>').join('') + '</ul>';
 }
 
-function resortComparisonWidget(resort) {
-  const pairs = comparisonPairs.filter(pair => pair.resorts.includes(resort.slug));
-  return '<section class="compare-widget" aria-labelledby="compare-widget-title"><h2 id="compare-widget-title">Сравнить курорт «' +
-    esc(resort.name) + '» с другими</h2>' + comparisonPairLinks(pairs) +
+function resortComparisonWidget(resort, showRegions = true) {
+  const {slugs, bordering} = comparisonSuggestions[resort.slug];
+  const suggestions = showRegions ? slugs : [];
+  const pairs = comparisonPairs.filter(pair => pair.resorts.includes(resort.slug) &&
+    !pair.resorts.some(slug => suggestions.includes(slug)));
+  const cards = suggestions.map(slug => {
+    const other = resortBySlug.get(slug);
+    const pair = [resort.slug, slug];
+    const drop = mountainStats[slug].drop;
+    return '<a class="regional-pair" href="' + comparisonPairPath(pair) + '">' +
+      '<span class="sr-only">Сравнить курорты «' + esc(resort.name) + '» и </span>' +
+      '<span class="regional-name">' + esc(other.name) + '</span><span>' + esc(other.region) + '</span>' +
+      '<span class="regional-stats"><span>Трассы ' + esc(pisteStats(other).total) + '</span>' +
+      (drop ? '<span>Перепад ' + altitudeLabel(drop) + '</span>' : '') + '</span>' + icon('right', 21) + '</a>';
+  }).join('');
+  return '<section id="comparisons" class="compare-widget" aria-labelledby="compare-widget-title"><h2 id="compare-widget-title">Сравнить курорт «' +
+    esc(resort.name) + '» с другими</h2>' +
+    (cards ? (bordering ? '<h3>Соседние регионы</h3>' : '') + '<div class="regional-pairs">' + cards + '</div>' : '') +
+    comparisonPairLinks(pairs) +
     '<a class="button light" href="' + comparisonRoot + '?kurort=' + encodeURIComponent(resort.slug) + '">Выбрать второй курорт</a></section>';
 }
 
@@ -51,7 +66,7 @@ function articleComparisonWidget(item, linkedSlugs) {
   const editorialSlugs = item.kind === 'guide' ? [...(journalComparisonResorts[item.slug] || []), ...(journalSkiLinks[item.slug] || [])] : [];
   const slugs = [...new Set([item.resort, ...editorialSlugs, ...linkedSlugs])].filter(slug => resortBySlug.has(slug));
   if (!slugs.length) return '';
-  if (slugs.length === 1) return resortComparisonWidget(resortBySlug.get(slugs[0]));
+  if (slugs.length === 1) return resortComparisonWidget(resortBySlug.get(slugs[0]), false);
   const pairs = comparisonPairs.filter(pair => pair.resorts.every(slug => slugs.includes(slug)));
   const selected = slugs.slice(0, 2);
   return '<section class="compare-widget" aria-labelledby="compare-widget-title"><h2 id="compare-widget-title">Сравнить курорты из статьи</h2>' +
@@ -102,6 +117,8 @@ function comparePage(slugs, edits) {
       const {longest, longestName} = pisteStats(resort);
       return esc(longest + (longestName ? ' · «' + longestName + '»' : ''));
     }],
+    ['Перепад высот', resort => altitudeLabel(mountainStats[resort.slug].drop)],
+    ['Высшая точка', resort => altitudeLabel(mountainStats[resort.slug].top)],
     ['Виды катания', resort => {
       const {nearby} = ridingProfiles[resort.slug];
       return esc(resort.types.filter(type => !nearby.includes(type)).join(', ')) +

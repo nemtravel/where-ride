@@ -7,6 +7,7 @@ import { mountainFacts } from '../lib/mountain-facts.mjs';
 import { skiPasses } from '../lib/ski-passes.mjs';
 import { ridingProfiles } from '../lib/riding-profiles.mjs';
 import { homeFaq, ridingFaq } from '../lib/faq.mjs';
+import { regionalComparisons } from '../lib/regional-comparisons.mjs';
 import { comparisonPairs } from '../lib/comparison-pairs.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -39,6 +40,7 @@ for (const slug of knownResorts) {
       sources.some(url => new URL(url).protocol !== 'https:')) throw new Error('Invalid mountain data for ' + slug);
   mountainStats[slug] = {top, drop, best, off, note};
 }
+const comparisonSuggestions = regionalComparisons([...resorts, ...cityResorts]);
 const uniquePairs = new Set();
 for (const {resorts: pair} of comparisonPairs) {
   const key = [...pair].sort().join('-ili-');
@@ -48,7 +50,7 @@ for (const {resorts: pair} of comparisonPairs) {
   }
   uniquePairs.add(key);
 }
-const data = Object.entries({ SITE_NAME, SITE_URL, heroPhoto, resorts, cities, cityGroup, cityResorts, pisteLengths, pisteNotes, mountainStats, ridingProfiles, skiPasses, guides, news, topPages, homeFaq, ridingFaq, comparisonPairs }).map(([name,value]) => 'const '+name+' = '+JSON.stringify(value)+';');
+const data = Object.entries({ SITE_NAME, SITE_URL, heroPhoto, resorts, cities, cityGroup, cityResorts, pisteLengths, pisteNotes, mountainStats, ridingProfiles, skiPasses, guides, news, topPages, homeFaq, ridingFaq, comparisonPairs, comparisonSuggestions }).map(([name,value]) => 'const '+name+' = '+JSON.stringify(value)+';');
 const helpers = [resortPath, articlePath, dateLabel, resortCount].map(fn => 'const '+fn.name+' = '+fn.toString()+';');
 const [css, js, leafletCss, leafletJs, views, catalogViews, comparisons, weatherData, weather, updates, admin, newsImport, photos, journal, categories, authors, staticPages, skiPassViews, worker] = await Promise.all([
   'portal/styles.css', 'portal/browser.js', 'portal/vendor/leaflet/leaflet.css', 'portal/vendor/leaflet/leaflet.js',

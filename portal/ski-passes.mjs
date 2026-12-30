@@ -34,26 +34,31 @@ function skiPassCard(resort) {
     '">Все тарифы и условия' + icon('right',15) + '</a></div></details>';
 }
 
-function skiPassSection(resort) {
-  const pass = skiPasses[resort.slug] || {};
-  const heading = pass.label === 'Подъёмник' ? 'Цены на подъёмник' : 'Цены на ски-пассы';
-  const rows = pass.rows || [];
+function skiTariffTable(rows, caption, childLabel) {
   const hasChildren = rows.some(row => row[3] != null);
   const standardLabel = hasChildren ? 'Взрослый' : 'Цена';
-  const discountLabel = esc(pass.childLabel || 'Детский');
+  const discountLabel = esc(childLabel || 'Детский');
   const priceCell = (amount, label) => '<td><span aria-hidden="true">' + label + '</span>' + esc(skiPrice(amount)) + '</td>';
-  const table = rows.length ? '<div class="ski-table-wrap" tabindex="0" role="region" aria-label="Тарифы на катание"><table>' +
+  return rows.length ? '<div class="ski-table-wrap" tabindex="0" role="region" aria-label="' + esc(caption) + '"><table>' +
     '<thead><tr><th scope="col">Тариф</th><th scope="col">Когда действует</th><th scope="col">' + standardLabel + '</th>' +
     (hasChildren ? '<th scope="col">' + discountLabel + '</th>' : '') + '</tr></thead><tbody>' + rows.map(([name, period, adult, child]) =>
       '<tr><th scope="row">' + esc(name) + '</th><td>' + esc(period) + '</td>' + priceCell(adult, standardLabel) +
       (hasChildren ? priceCell(child, discountLabel) : '') + '</tr>').join('') + '</tbody></table></div>' : '';
-  const note = pass.note || (rows.length ? '' : 'Актуальный прайс на катание пока не подтверждён. Условия и стоимость уточняйте у оператора.');
+}
+
+function skiPassSection(resort) {
+  const pass = skiPasses[resort.slug] || {};
+  const heading = pass.label === 'Подъёмник' ? 'Цены на подъёмник' : 'Цены на ски-пассы';
+  const table = skiTariffTable(pass.rows || [], 'Тарифы на катание', pass.childLabel);
+  const rentals = pass.rentals ? '<h3>Прокат на час</h3>' + skiTariffTable(pass.rentals, 'Прокат на час') : '';
+  const lesson = pass.lesson ? '<h3>Занятия с инструктором</h3><p class="ski-pass-note">' + esc(pass.lesson) + '</p>' : '';
+  const note = pass.note || (table ? '' : 'Актуальный прайс на катание пока не подтверждён. Условия и стоимость уточняйте у оператора.');
   // Keep ticket offices and operator tariffs, omit reference articles and directories.
   const source = resort.directory || ['cheget', 'gubakha', 'tsey'].includes(resort.slug) ? null : pass.source || resort.url;
   return '<section class="ski-pass-section" id="ski-pass"><details>' + skiPassSummary(resort, heading) + '<div class="ski-pass-content">' +
     (pass.checked ? '<p class="ski-pass-date">Проверено <time datetime="' + esc(pass.checked) + '">' + esc(dateLabel(pass.checked)) + '</time></p>' : '') +
     table + (note ? '<p class="ski-pass-note">' + esc(note) + '</p>' : '') +
-    '<div class="ski-pass-links">' + (source ? '<a class="text-link" href="' + esc(source) + '" target="_blank" rel="noopener">' + esc(pass.sourceLabel || (pass.source ? 'Тарифы у оператора' : 'Посмотреть контакты комплекса')) + '</a>' : '') +
+    rentals + lesson + '<div class="ski-pass-links">' + (source ? '<a class="text-link" href="' + esc(source) + '" target="_blank" rel="noopener">' + esc(pass.sourceLabel || (pass.source ? 'Тарифы у оператора' : 'Посмотреть контакты комплекса')) + '</a>' : '') +
     (pass.booking && pass.booking !== source ? '<a class="text-link" href="' + esc(pass.booking) + '" target="_blank" rel="noopener">Выбрать дату и билет</a>' : '') +
     (pass.schedule ? '<a class="text-link" href="' + esc(pass.schedule) + '" target="_blank" rel="noopener">' + esc(pass.scheduleLabel || 'Прайс на весь сезон') + '</a>' : '') +
     '<a class="text-link" href="' + skiBudgetGuide + '">Как посчитать бюджет поездки</a></div></div></details></section>';

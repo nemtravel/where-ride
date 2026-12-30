@@ -47,6 +47,8 @@ function cityResortDetail(resort, articles) {
     gallery + '<section><h2>Склон на карте</h2>' + mapBlock([resort], true) + '</section>' + publications + '</div>';
   const aside = '<aside class="detail-aside"><div class="card aside-card"><h2>Как добраться</h2><p class="location">' + icon('pin') + esc(resort.place) +
     '</p><p class="muted">' + distanceLabel(resort) + '</p>' +
+    (resort.arrival ? '<p>' + esc(resort.arrival) + '</p>' : '') +
+    (resort.phone ? '<a class="text-link" href="tel:' + resort.phone.replace(/[^+0-9]/g, '') + '">' + esc(resort.phone) + '</a>' : '') +
     (resort.directory ? '' : '<a class="button primary" href="' + esc(resort.url) + '" target="_blank" rel="noopener">Сайт комплекса</a>') +
     '<a class="text-link" href="' + osmLink(resort) + '" target="_blank" rel="noopener">Точка в OpenStreetMap</a>' + compareButton(resort) + '</div></aside></div>';
   const photo = resort.photo;

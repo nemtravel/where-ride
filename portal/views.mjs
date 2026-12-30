@@ -153,20 +153,20 @@ function pisteStats(resort) {
   };
 }
 
+const altitudeLabel = n => n == null ? 'Нет данных' : n.toLocaleString('ru-RU') + ' м';
+
 function pisteStatsBlock(resort, showDetails = false) {
-  const {total, longest, longestName, note} = pisteStats(resort);
+  const {total, longest, note} = pisteStats(resort);
   const metric = (label, value) => '<div><dt>' + label + '</dt><dd>' + esc(value) + '</dd></div>';
   const lengths = metric('Общая длина трасс', total) + metric('Самая длинная', longest);
   if (!showDetails) return '<dl class="piste-stats">' + lengths + '</dl>';
 
   const facts = mountainStats[resort.slug];
-  const metres = n => n == null ? 'Нет данных' : n.toLocaleString('ru-RU') + ' м';
-  const heights = metric('Высшая точка', metres(facts.top)) + metric('Перепад высот', metres(facts.drop));
+  const heights = metric('Высшая точка', altitudeLabel(facts.top)) + metric('Перепад высот', altitudeLabel(facts.drop));
   const months = metric('Лучшие месяцы для катания', facts.best) + metric('Несезон', facts.off);
-  const notes = [longestName ? 'Самая длинная трасса — «' + longestName + '».' : '', note, facts.note].filter(Boolean);
+  const notes = [note, facts.note].filter(Boolean).join(' ');
   return '<div class="piste-details"><dl class="piste-stats">' + lengths + heights + months + '</dl>' +
-    '<p class="piste-note">' + (notes.length ? esc(notes.join(' ')) + ' ' : '') +
-    'Высшая точка — верхняя отметка зоны катания над уровнем моря. Сроки сезона зависят от погоды.</p></div>';
+    (notes ? '<p class="piste-note">' + esc(notes) + '</p>' : '') + '</div>';
 }
 
 function resortCard(r, {showCity = true} = {}) {
@@ -362,7 +362,7 @@ function resortDetail(r, allArticles) {
   const picture = r.photo ? '<div class="hero-media">' + imageTag(r.photo, {eager:true}) + '</div><div class="hero-shade"></div>' : '';
   const body = '<div class="wrap detail">' + crumb('Горнолыжные', r.name) + '<section class="detail-hero">' + picture + '<div class="detail-hero-content"><div class="season">' +
     icon('pin', 16) + esc(r.region) + '</div><h1>' + esc(r.name) + '</h1><p>' + esc(r.summary) + '</p>' + pisteBadge(r) + '</div></section><nav class="anchors" aria-label="О курорте"><a href="#overview">Обзор</a><a href="#riding">Виды катания</a><a href="#ski-pass">Ски-пассы</a><a href="#snow">Погода и снег</a>' +
-    (updates ? '<a href="#updates">Обновления</a>' : '') + (gallery ? '<a href="#gallery">Галерея</a>' : '') + '<a href="#location">Карта</a><a href="#news">Новости</a></nav>' + pisteStatsBlock(r, true) +
+    (updates ? '<a href="#updates">Обновления</a>' : '') + (gallery ? '<a href="#gallery">Галерея</a>' : '') + '<a href="#location">Карта</a><a href="#news">Новости</a><a href="#comparisons">Сравнение</a></nav>' + pisteStatsBlock(r, true) +
     '<div class="detail-layout"><div><section id="overview" class="prose"><h2>О курорте</h2><p>' + esc(r.about) + '</p>' + ridingDetails(r) + '<h3>Как добраться</h3><p>' + esc(r.arrival) + '</p></section>' + skiPassSection(r) + '<section id="snow" class="prose"><h2>Погода и снег на склоне</h2><div class="snow-panel">' +
     snowValue(r) + '<p>Модельные данные для района склонов от <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.' +
     (conditions ? ' <a href="' + esc(conditions) + '" target="_blank" rel="noopener">Проверить условия у курорта</a>.' : '') + '</p></div></section>' + updates +

@@ -184,6 +184,7 @@ img { display: block; max-width: 100%; }
 .ski-pass-section summary h2 { font-size: clamp(1.35rem, 3vw, 2rem); }
 .ski-pass-section summary strong { font-size: .96rem; }
 .ski-pass-content { padding: .65rem 1rem 1rem; min-width: 0; }
+.ski-pass-content h3 { margin: 1.4rem 0 .6rem; }
 .ski-pass-content .text-link, .ski-preview .text-link { white-space: normal; }
 .ski-preview { padding: .75rem; }
 .ski-preview dl, .ski-preview dd { margin: 0; }
@@ -601,6 +602,14 @@ footer { padding-bottom: var(--tools-height, 0px); }
 .compare-sources { margin-top: .55rem; font-size: .88rem; }
 .compare-widget { margin-block: 1.5rem; padding: 1rem; border: 1px solid var(--line); background: var(--paper); }
 .compare-widget h2, .compare-page h2 { margin-bottom: .65rem; }
+.compare-widget h3 { margin-top: 1.3rem; font-size: 1.3rem; }
+.regional-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .65rem; margin: .75rem 0 1rem; }
+.regional-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .35rem; padding: 1rem; background: var(--white); border: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+.regional-pair:hover, .regional-pair:focus-visible { border-color: var(--accent-dark); }
+.regional-pair > span { grid-column: 1; overflow-wrap: anywhere; }
+.regional-pair .regional-name { color: var(--ink); font: 800 1.5rem/1.05 var(--display); }
+.regional-pair .regional-stats { display: flex; flex-wrap: wrap; gap: .25rem 1rem; grid-column: 1 / -1; margin-top: .35rem; color: var(--ink); font-weight: 600; }
+.regional-pair svg { grid-column: 2; grid-row: 1 / 3; background: var(--accent); color: var(--ink); padding: .3rem; box-sizing: content-box; }
 .compare-widget .compare-form { margin-bottom: .7rem; }
 .compare-pairs { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: .55rem 0 1rem; }
 .compare-pairs a { display: inline-flex; align-items: center; min-height: 42px; padding: .4rem .65rem; border: 1px solid var(--line); background: #fff; font-weight: 650; }
