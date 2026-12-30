@@ -1,5 +1,10 @@
 const brandIcon = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 4.5l3 2 3-2m-6 15 3-2 3 2M4 10l3 .1 1-3m8 10 1-3 3 .1M4 14l3-.1 1 3m8-10 1 3 3-.1"/></svg>';
 const icons = {
+  home: '<path d="M3 10 12 3l9 7v11h-7v-7h-4v7H3z"/>',
+  city: '<path d="M3 21V8h7v13m0-16V3h8v8m-4 10V11h7v10M2 21h20M6.5 12v1m0 3v1M14 7h.1m3.4 8v1"/>',
+  compare: '<path d="M3 7h17l-4-4m4 14H3l4 4M20 7l-4 4M3 17l4-4"/>',
+  news: '<path d="M5 21h14a2 2 0 0 0 2-2V8h-4M7 3h10v16a2 2 0 0 0 2 2M7 3H3v16a2 2 0 0 0 2 2M7 8h6M7 12h6M7 16h3"/>',
+  book: '<path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/>',
   pin: '<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>',
   search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4 4"/>',
   arrowUp: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
@@ -63,12 +68,23 @@ function ridingDetails(resort) {
     '<a class="riding-help text-link" href="/#faq-riding">Что означают виды катания?</a></div>';
 }
 
+function mobileNavigation(active) {
+  const tabs = [
+    ['/', 'home', 'Главная'], ['/goroda', 'city', 'Города'], [comparisonRoot, 'compare', 'Сравнить'],
+    ['/sneg', 'snow', 'Снег'], ['/novosti', 'news', 'Новости'], ['/zhurnal', 'book', 'Журнал']
+  ];
+  return '<nav class="mobile-nav" aria-label="Нижнее меню">' + tabs.map(([href, symbol, label]) =>
+    '<a href="' + href + '"' + (active === href ? ' aria-current="page"' : '') + '><span>' + icon(symbol,21) +
+    (href === comparisonRoot ? '<b data-compare-count hidden></b>' : '') + '</span>' + label + '</a>'
+  ).join('') + '</nav>';
+}
+
 function pageShell({ title, description, path, active = path, image, body, map = false, robots, schema, article = false }) {
   const canonical = SITE_URL + path;
   const tabs = topPages.map(({path: href, label}) => '<a href="' + href + '"' + (href === active ? ' aria-current="page"' : '') + '>' + label + '</a>').join('');
   const trackPage = SITE_URL === 'https://katka-katka.ru' && path !== '/admin';
   return '<!doctype html><html lang="ru" id="top"><head><meta charset="utf-8">' + (trackPage ? metrikaScript : '') +
-    '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff"><title>' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#ffffff"><title>' +
     esc(title) + '</title><meta name="description" content="' + esc(description) + '"><link rel="canonical" href="' + esc(canonical) + '"><meta property="og:type" content="' + (article ? 'article' : 'website') +
     '"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="' + esc(SITE_NAME) + '"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(description) +
     '"><meta property="og:url" content="' + esc(canonical) + '"><meta property="og:image" content="' + esc(new URL((image || heroPhoto).original, SITE_URL).href) + '"><meta name="twitter:card" content="summary_large_image">' +
@@ -82,7 +98,9 @@ function pageShell({ title, description, path, active = path, image, body, map =
     (trackPage ? metrikaPixel : '') + '<a class="skip" href="#main">К содержанию</a>' +
     '<header class="site-header"><div class="wrap header-inner"><a class="brand" href="/" aria-label="' + esc(SITE_NAME) + ', главная">' + brandIcon + brandLabel + '</a><nav aria-label="Разделы портала">' + tabs +
     '</nav><a class="header-search" href="/#catalog" data-search-link aria-label="Поиск по каталогу">' + icon('search') + '<span>Поиск</span></a></div></header>' +
-    '<main id="main">' + body + '</main>' + siteFooter() + (path === '/admin' || active === comparisonRoot ? '' : compareBar()) + '</body></html>';
+    '<main id="main">' + body + '</main>' + siteFooter() +
+    (path === '/admin' ? '' : '<div class="bottom-tools">' + (active === comparisonRoot ? '' : compareBar()) + mobileNavigation(active) + '</div>') +
+    '</body></html>';
 }
 
 function imageTag(photo, { eager = false, className = '' } = {}) {

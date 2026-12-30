@@ -31,3 +31,24 @@ test('resort pages show six facts without source lists, cards keep just distance
     assert.match(page, /openstreetmap\.org\//, slug);
   }
 });
+
+test('price accordions retain full tariffs and deep links for every resort', async () => {
+  const home = await read('/');
+  assert.equal((home.match(/<details class="ski-pass-card">/g) || []).length, resorts.length + cityResorts.length);
+  for (const {slug} of [...resorts, ...cityResorts]) {
+    const path = resortPath(slug);
+    assert.ok(home.includes('href="' + path + '#ski-pass"'), slug);
+    const page = await read(path);
+    assert.match(page, /id="ski-pass"><details><summary><h2>Цены на/);
+    assert.match(page, /class="detail-aside".*?data-compare-resort="/);
+    assert.equal((page.match(/class="mobile-nav"/g) || []).length, 1);
+    const menu = page.match(/class="mobile-nav"[^>]*>(.*?)<\/nav>/)[1];
+    assert.equal((menu.match(/aria-current="page"/g) || []).length, 1);
+    for (const href of ['/', '/goroda', '/sravnenie', '/sneg', '/novosti', '/zhurnal']) {
+      assert.ok(menu.includes('href="' + href + '"'));
+    }
+  }
+  const resort = await read(resortPath('manzherok'));
+  assert.ok(resort.includes('Детский'));
+  assert.ok(resort.includes('Взрослый'));
+});

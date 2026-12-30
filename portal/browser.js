@@ -107,7 +107,7 @@ function enhanceChoice(select, index) {
     const anchor = button.getBoundingClientRect();
     const frame = field.closest('.map-frame')?.getBoundingClientRect();
     const header = $('.site-header')?.getBoundingClientRect().bottom || 0;
-    const bottom = $('.compare-bar:not([hidden])')?.getBoundingClientRect().top || window.innerHeight;
+    const bottom = $('.bottom-tools')?.getBoundingClientRect().top || window.innerHeight;
     const above = anchor.top - Math.max(header, frame?.top || 0);
     const below = Math.min(bottom, frame?.bottom || bottom) - anchor.bottom;
     const up = below < 175 && above > below;
@@ -250,7 +250,8 @@ function searchableResort(select) {
     menu.scrollTop = 0;
     input.setAttribute('aria-expanded', 'true');
     const box = input.getBoundingClientRect();
-    menu.toggleAttribute('data-up', box.bottom + 225 > window.innerHeight && box.top > 345);
+    const bottom = $('.bottom-tools')?.getBoundingClientRect().top || window.innerHeight;
+    menu.toggleAttribute('data-up', box.bottom + 225 > bottom && box.top > 345);
   }
   function choose(index) {
     select.value = matches[index].option.value;
@@ -1075,16 +1076,61 @@ if (updates) {
 const comparisonStorage = 'katka-comparison';
 const compareBar = $('[data-compare-bar]');
 const compareForm = $('[data-compare-form]');
-if (compareBar && 'ResizeObserver' in window) {
+const bottomTools = $('.bottom-tools');
+if (bottomTools && 'ResizeObserver' in window) {
   new ResizeObserver(() => {
-    document.body.style.setProperty('--compare-height', compareBar.offsetHeight + 'px');
-  }).observe(compareBar);
+    document.documentElement.style.setProperty('--tools-height', bottomTools.offsetHeight + 'px');
+  }).observe(bottomTools);
+}
+
+// Price links from the catalogue, comparisons and journal open the full tariff table.
+const tariff = $('#ski-pass details');
+if (tariff) {
+  const openTariff = () => { if (location.hash === '#ski-pass') tariff.open = true; };
+  openTariff();
+  window.addEventListener('hashchange', openTariff);
+  for (const link of $$('a[href="#ski-pass"]')) {
+    link.addEventListener('click', () => { tariff.open = true; });
+  }
+}
+
+const inlineCompare = $('.detail-aside [data-compare-resort]');
+const pinnedCompare = inlineCompare?.cloneNode(true);
+let pastCompare = false;
+if (pinnedCompare && compareBar) {
+  pinnedCompare.hidden = true;
+  $('.compare-bar-actions',compareBar).prepend(pinnedCompare);
+  const mobile = matchMedia('(max-width: 780px)');
+  const header = $('.site-header');
+  function updatePin() {
+    const past = mobile.matches && inlineCompare.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom;
+    if (past === pastCompare) return;
+    pastCompare = past;
+    renderCompareBar();
+  }
+  // An observer catches layout shifts, scroll also handles jumping over the button via an anchor.
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(updatePin, {rootMargin:'-' + header.offsetHeight + 'px 0px 0px'}).observe(inlineCompare);
+  }
+  window.addEventListener('scroll', updatePin, {passive:true});
+  window.addEventListener('resize', updatePin);
+  window.addEventListener('pageshow', updatePin);
+  requestAnimationFrame(updatePin);
 }
 let compared = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(comparisonStorage) || '[]');
-  if (Array.isArray(saved)) compared = saved.filter(item => /^[a-z0-9-]+$/.test(item?.slug) && typeof item.name === 'string').slice(0, 2);
-} catch {}
+function readComparison() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(comparisonStorage) || '[]');
+    if (Array.isArray(saved)) compared = saved.filter(item => /^[a-z0-9-]+$/.test(item?.slug) && typeof item.name === 'string').slice(0, 2);
+  } catch {}
+}
+readComparison();
+window.addEventListener('pageshow', event => {
+  if (event.persisted) {
+    readComparison();
+    renderCompareBar();
+  }
+});
 
 function refreshCompareButton(button) {
   const alreadyAdded = compared.some(resort => resort.slug === button.dataset.compareResort);
@@ -1095,13 +1141,26 @@ function refreshCompareButton(button) {
 
 function renderCompareBar(message) {
   for (const button of $$('[data-compare-resort]')) refreshCompareButton(button);
+  const badge = $('[data-compare-count]');
+  if (badge) {
+    badge.hidden = !compared.length;
+    badge.textContent = String(compared.length);
+  }
   if (!compareBar) return;
-  compareBar.hidden = !compared.length;
-  document.body.classList.toggle('has-compare-bar', compared.length > 0);
+  const pin = pastCompare && (compared.length < 2 || compared.some(item => item.slug === inlineCompare.dataset.compareResort));
+  if (pinnedCompare) pinnedCompare.hidden = !pin;
+  compareBar.hidden = !compared.length && !pin;
+  compareBar.classList.toggle('pin-only',pin && !compared.length);
+  $('[data-compare-clear]',compareBar).hidden = pin;
+  const link = $('[data-compare-link]',compareBar);
+  link.hidden = !compared.length;
+  link.textContent = pin ? 'Открыть (' + compared.length + ')' : 'Открыть сравнение';
+  link.setAttribute('aria-label', 'Открыть сравнение · ' + resortCount(compared.length));
   const text = compared.map(resort => resort.name).join(' и ');
-  $('[data-compare-selection]', compareBar).textContent = message || (compared.length === 1 ? text + ' · выберите второй курорт' : text);
+  $('[data-compare-selection]', compareBar).textContent = message || (!compared.length ? inlineCompare?.dataset.resortName || '' :
+    compared.length === 1 ? text + ' · выберите второй курорт' : text);
   const query = new URLSearchParams(compared.map(resort => ['kurort', resort.slug]));
-  $('[data-compare-link]', compareBar).href = '/sravnenie?' + query;
+  link.href = '/sravnenie?' + query;
 }
 
 function saveComparison() {
