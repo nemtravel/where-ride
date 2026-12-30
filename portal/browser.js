@@ -847,8 +847,86 @@ if (dialog) {
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 }
 
+function setupSnowFilters(root, blocks) {
+  const choices = $$('[data-weather-choice]', root);
+  const reset = $('[data-snow-reset]', root);
+  const grid = $('#snow-cards');
+  const cards = blocks.map(block => {
+    const card = block.closest('.snow-card');
+    return {card, point:block.dataset.snow, reason:$('[data-snow-reason]', card)};
+  });
+  const decimal = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+  const data = {};
+  const initial = new URLSearchParams(location.search).get('weather');
+  let active = choices.find(button => button.dataset.weatherChoice === initial);
+
+  function reasonFor(key, value) {
+    switch (key) {
+      case 'fresh': return 'За сутки выпало ' + decimal.format(value.freshCm) + ' см';
+      case 'ski': return 'Снег 1–3 дня назад · ' + decimal.format(value.earlierCm) + ' см';
+      case 'sun': {
+        const date = new Intl.DateTimeFormat('ru-RU', {timeZone:value.timezone || 'UTC',day:'numeric', month:'short',hour:'2-digit',minute:'2-digit'});
+        return 'Солнце · ' + date.format(new Date(value.sunnyStart*1000)) + ' (местное время)';
+      }
+      case 'thaw': return 'На склоне +' + decimal.format(value.temperature) + ' °C';
+      case 'dry': return 'За неделю выпало 0 см';
+      case 'snow': return 'Сейчас идёт снег';
+      default: return '';
+    }
+  }
+
+  function render() {
+    const key = active?.dataset.weatherChoice || 'all';
+    const pending = cards.some(({point}) => !(point in data));
+    for (const choice of choices) {
+      choice.setAttribute('aria-pressed',String(choice === active));
+      const results = cards.map(({point}) => matchesSnowFilter(choice.dataset.weatherChoice, data[point]));
+      $('[data-total]',choice).textContent = pending || results.every(match => match === null) ? '—' : String(results.filter(Boolean).length);
+    }
+    let count = 0, missing = 0;
+    for (const {card, point, reason} of cards) {
+      const match = matchesSnowFilter(key,data[point]);
+      if (match) count++;
+      if (point in data && (!data[point] || match === null)) missing++;
+      card.hidden = !match;
+      reason.hidden = !active || !match;
+      reason.textContent = reason.hidden ? '' : reasonFor(key,data[point]);
+    }
+    grid.setAttribute('aria-busy',String(pending));
+    const status = pending ? 'Загружаем погоду…' : missing === cards.length ? 'Погода временно недоступна.' :
+      count ? resortCount(count) : 'Подходящих курортов нет.';
+    $('[data-matches]',root).textContent = status;
+    const hint = active?.dataset.hint || '';
+    $('[data-rule]',root).textContent = hint + (!pending && missing && missing < cards.length ? ' Не хватает данных для ' + missing + ' из ' + cards.length + '.' : '');
+    reset.hidden = !active;
+  }
+
+  function select(choice) {
+    active = choice === active ? undefined : choice;
+    const url = new URL(location.href);
+    if (active) url.searchParams.set('weather',active.dataset.weatherChoice);
+    else url.searchParams.delete('weather');
+    history.replaceState(history.state,'',url);
+    render();
+  }
+
+  for (const choice of choices) choice.addEventListener('click', () => select(choice));
+  reset.addEventListener('click', () => {
+    active?.focus({preventScroll:true});
+    select();
+  });
+  render();
+  root.hidden = false;
+  return (points, readings) => {
+    for (const point of points) data[point] = readings[point] || null;
+    render();
+  };
+}
+
 const snowBlocks = $$('[data-snow]');
 if (snowBlocks.length) {
+  const filters = $('[data-snow-filters]');
+  const updateFilters = filters && setupSnowFilters(filters, snowBlocks);
   const conditions = {
     0: 'Ясно', 1: 'Преимущественно ясно', 2: 'Переменная облачность', 3: 'Пасмурно', 45: 'Туман', 48: 'Туман с изморозью',
     51: 'Слабая морось', 53: 'Морось', 55: 'Сильная морось', 56: 'Ледяная морось', 57: 'Ледяная морось',
@@ -857,10 +935,10 @@ if (snowBlocks.length) {
     82: 'Сильный ливень', 85: 'Снежный заряд', 86: 'Сильный снежный заряд', 95: 'Гроза', 96: 'Гроза с градом', 99: 'Гроза с градом'
   };
   const decimals = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 1});
-  const degrees = value => String(Math.round(value)).replace(/^-/, '−') + '\u00a0°C';
+  const degrees = value => (filters ? decimals.format(value) : String(Math.round(value))).replace(/^-/, '−') + '\u00a0°C';
   async function loadWeather(points) {
     try {
-      const response = await fetch(weatherForecastUrl(points), {signal: AbortSignal.timeout(6500)});
+      const response = await fetch(weatherForecastUrl(points, Boolean(filters)), {signal: AbortSignal.timeout(6500)});
       if (!response.ok) throw new Error('Open-Meteo ' + response.status);
       const values = weatherReadings(points, await response.json());
       if (Object.keys(values).length) return values;
@@ -868,6 +946,7 @@ if (snowBlocks.length) {
       // Some networks restrict access to the public provider.
     }
     const query = new URLSearchParams({points: points.join(';')});
+    if (filters) query.set('detail','slopes');
     const response = await fetch('/api/weather?' + query, {signal: AbortSignal.timeout(8000)});
     if (!response.ok) throw new Error('weather temporarily unavailable');
     return response.json();
@@ -877,9 +956,11 @@ if (snowBlocks.length) {
   for (let start = 0; start < points.length; start += weatherBatchSize) {
     batches.push(points.slice(start, start + weatherBatchSize));
   }
-  Promise.allSettled(batches.map(loadWeather)).then(results => {
-    const data = Object.assign({}, ...results.filter(result => result.status === 'fulfilled').map(result => result.value));
+  async function populateWeather(batch) {
+    const data = await loadWeather(batch).catch(() => ({}));
+    updateFilters?.(batch,data);
     for (const block of snowBlocks) {
+      if (!batch.includes(block.dataset.snow)) continue;
       const value = data[block.dataset.snow];
       const status = $('[data-condition]', block);
       if (!value) {
@@ -907,9 +988,8 @@ if (snowBlocks.length) {
         $('[data-snow-time]', block).textContent = 'Обновлено ' + format.format(new Date(value.time)) + (value.timezone ? ' по времени курорта' : ' UTC');
       }
     }
-  }).catch(() => {
-    for (const block of snowBlocks) $('[data-condition]', block).textContent = 'Погода временно недоступна';
-  });
+  }
+  for (const batch of batches) populateWeather(batch);
 }
 
 function setupCarousel(track, controls, previous, next) {

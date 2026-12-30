@@ -6,7 +6,7 @@ async function getSnow(url) {
     return json({error: 'Неизвестный курорт.'}, 400);
   }
   try {
-    const remote = await fetch(weatherForecastUrl(points), {
+    const remote = await fetch(weatherForecastUrl(points, url.searchParams.get('detail') === 'slopes'), {
       signal: AbortSignal.timeout(6500),
       cf: {cacheEverything: true, cacheTtlByStatus: {'200': 600, '400-599': 0}}
     });

@@ -5,6 +5,10 @@ const icons = {
   arrowUp: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
   map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Zm6-3v15m6-12v15"/>',
   snow: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"/>',
+  powder: '<path d="M4 5h16M7 2v6m10-6v6M3 19h18M3 15c4-5 10 4 18-3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  drop: '<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Zm-3.5 13a3.5 3.5 0 0 0 3.5 3.5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h6"/>',
   mountain: '<path d="M3 19 10 6l4 7 2-3 5 9H3Zm5-9 2 2 2-2"/>',
   left: '<path d="m15 6-6 6 6 6"/>',
   right: '<path d="m9 6 6 6-6 6"/>',
@@ -392,12 +396,30 @@ async function articleDetail(item, photos) {
   }});
 }
 
+function snowFilters() {
+  const choices = [
+    ['snow', 'snow', 'Идёт снег', 'Снег идёт прямо сейчас.'],
+    ['fresh', 'powder', 'Свежий снег', 'Снегопад закончился. За последние 24 часа выпало от 5 см снега.'],
+    ['ski', 'mountain', 'Погода для лыж', 'Сейчас от −6 до 0 °C. Снег шёл от 24 до 72 часов назад.'],
+    ['sun', 'sun', 'Солнечно', 'В ближайшие 48 часов днём будет ясно или почти ясно минимум три часа подряд.'],
+    ['thaw', 'drop', 'Снег тает', 'Сейчас выше 0 °C. При такой температуре снег может таять.'],
+    ['dry', 'calendar', 'Без снегопадов', 'За последние 7 суток снег не выпадал. На склонах может сохраняться снежный покров.']
+  ];
+  return '<div class="snow-filters" data-snow-filters hidden>' +
+    '<div class="snow-options" role="group" aria-label="Выберите погоду на склоне">' +
+    choices.map(([key, symbol, label, hint]) =>
+      '<button type="button" data-weather-choice="' + key + '" data-hint="' + esc(hint) + '" aria-pressed="false" aria-controls="snow-cards">' +
+      icon(symbol,20) + '<span>' + label + '</span><b data-total>—</b></button>').join('') +
+    '</div><div class="snow-feedback"><strong role="status" data-matches></strong>' +
+    '<button class="text-link" type="button" data-snow-reset hidden>Все курорты</button><span data-rule></span></div></div>';
+}
+
 function snowIndex() {
   const title = 'Снег на горнолыжных курортах России — условия катания' + seoSuffix;
-  const description = 'Сравните глубину снежного покрова на горнолыжных курортах и проверьте официальную информацию о трассах.';
-  const body = sectionHeader('Погода и снег на курортах', description) + '<section class="wrap section"><div class="section-head"><h2>Условия на склонах</h2></div><p class="muted snow-disclaimer">Модельные данные <a class="text-link" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Открытие трасс и подъёмников подтверждает курорт.</p><div class="snow-grid">' +
+  const description = 'Узнайте, где идёт снег, где ждать солнца и куда поехать кататься.';
+  const body = sectionHeader('Погода и снег на курортах', description) + '<section class="wrap section snow-list"><div class="section-head"><h2>Условия на склонах</h2></div><p class="muted snow-disclaimer">Данные <a class="text-link" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Проверяйте открытие трасс на сайте курорта.</p>' + snowFilters() + '<div class="snow-grid" id="snow-cards">' +
     resorts.map(r => '<article class="card snow-card"><div class="location">' + icon('pin', 15) + esc(r.region) + '</div><h3><a href="' + resortPath(r.slug) + '">' + esc(r.name) +
-    '</a></h3>' + snowValue(r) + '<div class="chips">' + r.types.map(type => '<span>' + esc(type + (ridingProfiles[r.slug].nearby.includes(type) ? ' с гидом в районе' : '')) + '</span>').join('') + '</div><a class="text-link" href="' + esc(r.live) + '" target="_blank" rel="noopener">Проверить условия у курорта</a></article>').join('') +
+    '</a></h3><p class="snow-reason" data-snow-reason hidden></p>' + snowValue(r) + '<div class="chips">' + r.types.map(type => '<span>' + esc(type + (ridingProfiles[r.slug].nearby.includes(type) ? ' с гидом в районе' : '')) + '</span>').join('') + '</div><a class="text-link" href="' + esc(r.live) + '" target="_blank" rel="noopener">Проверить условия у курорта</a></article>').join('') +
     '</div></section>';
   return pageShell({title, description, path:'/sneg', body});
 }
