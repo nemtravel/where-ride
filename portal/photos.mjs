@@ -109,7 +109,8 @@ async function readUploadedPhoto(request, extraLimit = 0) {
   const alt = field('alt');
   const author = field('author');
   if (!alt || alt.length > 180 || author.length > 160) return adminJson({error:'Проверьте описание и подпись фотографии.'}, 400);
-  return {bytes, mime, alt, author, fields};
+  const clean = await normalizePhoto(bytes,mime,editorPhotoLimit);
+  return clean instanceof Response ? clean : {bytes:clean, mime, alt, author, fields};
 }
 
 async function updateEditorPhoto(request, env, params) {
@@ -138,6 +139,8 @@ async function updateEditorPhoto(request, env, params) {
       if (!(mobileFile instanceof File) || mobileFile.size > mobileCoverLimit) return adminJson({error:'Мобильная обложка должна быть в WebP и весить до 128 КБ.'}, 400);
       mobileBytes = new Uint8Array(await mobileFile.arrayBuffer());
       if (imageContentType(mobileBytes) !== 'image/webp') return adminJson({error:'Мобильная обложка должна быть в формате WebP.'}, 400);
+      mobileBytes = await normalizePhoto(mobileBytes,'image/webp',mobileCoverLimit);
+      if (mobileBytes instanceof Response) return mobileBytes;
     }
     const revision = crypto.randomUUID();
     const update = env.DB.prepare(`INSERT INTO portal_photos (slot, slug, revision, content_type, image, alt, author, featured_resort)
@@ -167,6 +170,7 @@ function editorShell(section, description, body) {
     ['pages', staticPageEditorPath, 'Страницы'],
     ['resorts', '/admin?section=resorts', 'Фото курортов'],
     ['home', '/admin?section=home', 'Фото главной'],
+    ['security', '/admin/security', 'Безопасность'],
   ];
   const nav = '<nav class="editor-tabs" aria-label="Разделы редакции">' + tabs.map(([key, url, label]) =>
     '<a href="' + url + '"' + (key === section ? ' aria-current="page"' : '') + '>' + label + '</a>').join('') + '</nav>';

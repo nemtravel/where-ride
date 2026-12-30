@@ -1,0 +1,7 @@
+[Unit]
+Description=Back up Katka daily at 03:15 Moscow time
+[Timer]
+OnCalendar=*-*-* 00:15:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target

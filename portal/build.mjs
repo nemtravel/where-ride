@@ -77,4 +77,4 @@ const assets = Object.entries({
 await mkdir(new URL('dist/server/',root), {recursive:true});
 const markdown = 'const markdown = (() => { const module = {exports:{}}; const exports = module.exports;\n' + markdownBundle +
   '\nreturn module.exports({html:false}); })();';
-await writeFile(new URL('dist/server/index.js',root), [...data,'const catalogResorts = [...resorts, ...cityResorts];',...helpers,...assets,markdown,views,catalogViews,comparisons,weatherData,weather,updates,admin,newsImport,photos,journal,categories,authors,staticPages,skiPassViews,worker,'export { SITE_URL, legacyJournalPhotoSections };'].join('\n'));
+await writeFile(new URL('dist/server/index.js',root), [...data,'const catalogResorts = [...resorts, ...cityResorts];',...helpers,...assets,markdown,await read('portal/editor-security.mjs'),await read('portal/photo-normalize.mjs'),views,catalogViews,comparisons,weatherData,weather,updates,admin,newsImport,photos,journal,categories,authors,staticPages,skiPassViews,worker,'export { SITE_URL, legacyJournalPhotoSections };'].join('\n'));

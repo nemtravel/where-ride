@@ -3,9 +3,26 @@ import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import worker, {legacyJournalPhotoSections} from '../dist/server/index.js';
+import worker, {legacyJournalPhotoSections,createEditorGuard} from '../dist/server/index.js';
 
-const editorRoutes = new Set(['/admin', '/redaktsiya', '/api/admin/news-import', '/api/admin/pages', '/api/admin/photos', '/api/admin/journal-photos', '/api/admin/markdown', '/api/admin/journal-categories', '/api/admin/journal-text', '/api/admin/journal-authors', '/api/admin/static-pages']);
+function editorRoute(path) {
+  return path === '/redaktsiya' || path === '/admin' || path.startsWith('/admin/') || path.startsWith('/api/admin/');
+}
+
+function loginLimiter() {
+  let failed = 0, reset = 0;
+  return (provided, valid) => {
+    if (!provided) return false;
+    const now = Date.now();
+    if (now >= reset) { failed = 0; reset = now+60_000; }
+    if (failed >= 12) return true;
+    if (!valid) {
+      failed++;
+      if (failed === 12) console.warn('Editor login temporarily rate limited');
+    }
+    return false;
+  };
+}
 
 async function openDatabase(file) {
   const migrations = [
@@ -20,6 +37,7 @@ async function openDatabase(file) {
     ['journal_updates', '0008_journal_updates.sql'],
     ['journal_authors', '0009_journal_authors.sql'],
     ['news_inbox', '0010_news_inbox.sql'],
+    ['editor_security', '0011_editor_security.sql'],
   ];
   const sqlite = new DatabaseSync(file);
   sqlite.exec('PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE;');
@@ -80,7 +98,12 @@ async function openDatabase(file) {
 
 export async function servePortal({ port, origin, databaseFile, authorizeEditor }) {
   const DB = await openDatabase(databaseFile);
+  const guard = createEditorGuard(DB);
+  const rateLimited = loginLimiter();
   const server = http.createServer(async (incoming, outgoing) => {
+    outgoing.setHeader('X-Content-Type-Options','nosniff');
+    outgoing.setHeader('Permissions-Policy','camera=(), microphone=(), payment=(), usb=()');
+    if (origin.startsWith('https://')) outgoing.setHeader('Strict-Transport-Security','max-age=86400');
     try {
       if (!incoming.url?.startsWith('/')) {
         outgoing.writeHead(400).end('Bad request');
@@ -95,8 +118,12 @@ export async function servePortal({ port, origin, databaseFile, authorizeEditor 
         }
       }
 
-      const isEditorRoute = editorRoutes.has(url.pathname.replace(/\/+$/, ''));
+      const isEditorRoute = editorRoute(url.pathname.replace(/\/+$/, ''));
       const isEditor = isEditorRoute && authorizeEditor(incoming.headers.authorization);
+      if (isEditorRoute && rateLimited(incoming.headers.authorization,isEditor)) {
+        outgoing.writeHead(429,{'Retry-After':'60','Cache-Control':'private, no-store'}).end('Повторите вход через минуту.');
+        return;
+      }
       if (isEditorRoute && !isEditor) {
         outgoing.writeHead(401, {
           'WWW-Authenticate': 'Basic realm="Katka editor", charset="UTF-8"',
@@ -112,7 +139,8 @@ export async function servePortal({ port, origin, databaseFile, authorizeEditor 
         headers,
         ...(hasBody ? { body: Readable.toWeb(incoming), duplex: 'half' } : {}),
       });
-      const response = await worker.fetch(request, { DB, isEditor });
+      const challenge = isEditor ? await guard(request) : null;
+      const response = challenge || await worker.fetch(request, { DB, isEditor });
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
       if (response.body) await pipeline(Readable.fromWeb(response.body), outgoing);
       else outgoing.end();

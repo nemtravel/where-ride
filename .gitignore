@@ -48,3 +48,8 @@ yarn-error.log*
 *.sqlite
 *.sqlite-*
 __pycache__/
+
+/ops/backup/node_modules/
+*.age
+*.agekey
+*.sqlite*

@@ -1,7 +1,10 @@
+const metrikaHash = createHash('sha256').update(metrikaScript.split('<script>')[1].split('</script>')[0]).digest('base64');
+const publicCsp = "base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self' https://metrika.yandex.ru https://metrika.yandex.com https://webvisor.com https://*.webvisor.com; " +
+  "script-src 'self' 'sha256-" + metrikaHash + "' https://mc.yandex.ru https://mc.yandex.com https://yastatic.net";
 const stockArticles = [...news, ...guides];
 const textHeaders = { 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'strict-origin-when-cross-origin' };
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {status, headers: {...textHeaders, 'Content-Type':'application/json; charset=utf-8', ...headers}});
-const htmlResponse = (markup, status = 200) => new Response(markup, {status, headers: {...textHeaders, 'Content-Type':'text/html; charset=utf-8'}});
+const htmlResponse = (markup, status = 200) => new Response(markup, {status, headers: {...textHeaders, 'Content-Type':'text/html; charset=utf-8', 'Content-Security-Policy':publicCsp}});
 const plain = (value, type = 'text/plain', headers = {}) => new Response(value, {headers: {...textHeaders, 'Content-Type':type+'; charset=utf-8', ...headers}});
 
 async function listArticles(env) {

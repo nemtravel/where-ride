@@ -1,0 +1,17 @@
+[Unit]
+Description=Katka daily encrypted SQLite snapshot
+[Service]
+Type=oneshot
+UMask=0077
+RuntimeDirectory=katka-backup
+RuntimeDirectoryMode=0700
+ExecStart=/opt/katka/bin/node /opt/katka-backup/snapshot.mjs
+ReadWritePaths=/var/backups/katka-daily
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=320M
+Nice=10
+TimeoutStartSec=10min

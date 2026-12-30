@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
@@ -29,12 +30,15 @@ test('authors, assignments and article publication', async t => {
   const path = '/zhurnal/'+slug;
   const existing = '/zhurnal/pervaya-poezdka';
   const profile = {firstName:'Ирина',lastName:'Тестовая',bio:'Катается на лыжах.\n\nПишет <про снег>.'};
-  const image = new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR4sAAAAASUVORK5CYII=','base64')],{type:'image/png'});
+  const corrupt = new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR4sAAAAASUVORK5CYII=','base64')],{type:'image/png'});
+  const image = new Blob([await sharp({create:{width:12,height:8,channels:3,background:'blue'}})
+    .withExif({IFD0:{Copyright:'test'}}).png().toBuffer()],{type:'image/png'});
   assert.equal((await fetch(url+api)).status,401);
   assert.equal((await fetch(url+api,{method:'POST',body:form(profile)})).status,401);
   await request(api,403,form(profile),'https://other.invalid');
   await request(api,400,form({...profile,bio:'  '}));
   await request(api,415,form({...profile,image:new Blob(['invalid'],{type:'image/png'})}));
+  await request(api,415,form({...profile,image:corrupt}));
   assert.match(await request(existing), /Редакция katka/);
   const {editorPath} = JSON.parse(await request(api,201,form({...profile,image})));
   const id = new URL(editorPath,url).searchParams.get('id');
@@ -54,7 +58,12 @@ test('authors, assignments and article publication', async t => {
   const avatar = new URL(article.author.image);
   const photo = await fetch(url+avatar.pathname+avatar.search);
   assert.equal(photo.headers.get('content-type'),'image/png');
-  assert.deepEqual(await photo.arrayBuffer(),await image.arrayBuffer());
+  const cleaned = sharp(await photo.arrayBuffer());
+  const metadata = await cleaned.metadata();
+  assert.ok((await sharp(await image.arrayBuffer()).metadata()).exif);
+  assert.equal(metadata.exif,undefined);
+  assert.deepEqual([metadata.width,metadata.height],[12,8]);
+  assert.deepEqual([...((await cleaned.raw().toBuffer()).subarray(0,3))],[0,0,255]);
   await request(api,200,form({article:slug,authorId:id}));
   assert.equal(schema(await request(path)).dateModified,undefined);
   await request(api,400,form({article:slug,authorId:'unknown'}));

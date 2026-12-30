@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
@@ -35,9 +36,9 @@ test('journal creation, real edits, no-op writes and Moscow calendar days', asyn
   const assign = category => request('/api/admin/journal-categories', {action:'assign', article:slug, category});
   const save = (text, revision='') => request('/api/admin/journal-text', {article:slug, body:text, revision});
   const photo = '/api/admin/journal-photos?article=' + slug + '&placement=cover';
-  const upload = alt => {
+  const upload = async alt => {
     const form = new FormData();
-    form.set('image', new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR4sAAAAASUVORK5CYII=', 'base64')],{type:'image/png'}),'one.png');
+    form.set('image', new Blob([await sharp({create:{width:4,height:4,channels:3,background:'red'}}).png().toBuffer()],{type:'image/png'}),'one.png');
     form.set('alt', alt);
     return request(photo, form, 201);
   };

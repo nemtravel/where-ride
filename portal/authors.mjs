@@ -133,6 +133,8 @@ async function authorRequest(request, env) {
       bytes = new Uint8Array(await file.arrayBuffer());
       mime = imageContentType(bytes);
       if (!mime || mime !== file.type) return adminJson({error:'Выберите фото в JPG, PNG или WebP.'},415);
+      bytes = await normalizePhoto(bytes,mime,limit);
+      if (bytes instanceof Response) return bytes;
     }
     const revision = crypto.randomUUID();
     const authorId = id || crypto.randomUUID();

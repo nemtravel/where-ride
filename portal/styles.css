@@ -739,3 +739,6 @@ footer { padding-bottom: var(--tools-height, 0px); }
   .compare-bar-actions .button { flex: 1 1 auto; font-size: .875rem; }
   .pin-only .compare-bar-actions { width: auto; }
 }
+
+.editor-wrap code { overflow-wrap: anywhere; user-select: all; }
+.editor-form img[src^="data:image/png"] { max-width: 100%; height: auto; }

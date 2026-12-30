@@ -12,6 +12,16 @@ async function request(payload) {
     signal:AbortSignal.timeout(30000),redirect:'error'});
   if (!response.headers.get('content-type')?.includes('application/json')) throw Error('HTTP '+response.status);
   const result = await response.json();
+  if (result.requiresOtp && !headers.cookie) {
+    const code = process.env.KATKA_STAGE_OTP;
+    if (!/^[0-9]{6}$/.test(code || '')) throw Error('Для импорта введите свежий код приложения через KATKA_STAGE_OTP.');
+    const auth = await fetch(origin+'/admin/security',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),
+      headers:{origin,authorization:headers.authorization},body:new URLSearchParams({action:'login',code})});
+    const cookie = auth.headers.get('set-cookie')?.split(';')[0];
+    if(auth.status!==303 || !cookie?.startsWith('__Host-katka-editor=')) throw Error('Не удалось подтвердить вход на стенд.');
+    headers.cookie = cookie;
+    return request(payload);
+  }
   if (!response.ok) throw Error(result.error || 'HTTP '+response.status);
   return result;
 }
