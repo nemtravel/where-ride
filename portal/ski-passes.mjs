@@ -5,7 +5,7 @@ const skiPassAnchor = '#ski-pass';
 
 function skiPrice(value) {
   if (value == null) return '—';
-  return skiPriceNumber.format(value) + ' ₽';
+  return 'от ' + skiPriceNumber.format(value) + ' ₽';
 }
 
 function resortSkiPrice(resort) {
@@ -14,8 +14,8 @@ function resortSkiPrice(resort) {
   const datedCard = pass?.cardPeriods?.find(([start, end]) => start <= today && today <= end)?.[2];
   const card = datedCard || (!pass?.cardUntil || today <= pass.cardUntil ? pass?.card : null);
   if (!card) return pass?.dynamic ? 'Цена по дате' : 'Уточнить цену';
-  const [price, unit, from = false] = card;
-  return (from ? 'от ' : '') + skiPrice(price) + ' ' + unit;
+  const [price, unit] = card;
+  return skiPrice(price) + ' ' + unit;
 }
 
 function skiPassSummary(resort, label, compact = false) {

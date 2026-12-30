@@ -52,3 +52,15 @@ test('price accordions retain full tariffs and deep links for every resort', asy
   assert.ok(resort.includes('Детский'));
   assert.ok(resort.includes('Взрослый'));
 });
+
+test('every displayed ski price has exactly one prefix, ratings and missing prices stay separate', async () => {
+  const pages = ['/', '/goroda', '/sravnenie/kant-ili-sorochany', ...[...resorts, ...cityResorts].map(r=>resortPath(r.slug))];
+  for (const path of pages) {
+    const html = await read(path);
+    const amounts = html.match(/\d[\d\s]*(?:,\d+)?\s*₽/g) || [];
+    const prefixed = html.match(/от\s+\d[\d\s]*(?:,\d+)?\s*₽/g) || [];
+    assert.equal(prefixed.length, amounts.length, path);
+    assert.doesNotMatch(html, /от\s+(?:от\s|—|₽|Цена по дате|Уточнить цену)/i);
+    if (path === '/' || path === '/goroda' || path.startsWith('/sravnenie/')) assert.ok(amounts.length > 0, path);
+  }
+});
