@@ -167,33 +167,27 @@ img { display: block; max-width: 100%; }
   .piste-details .piste-stats > div:nth-child(even) { border-left: 1px solid var(--line); padding-left: .75rem; }
   .piste-details .piste-stats > div:nth-child(n+5) dd { align-self: start; }
 }
-.ski-pass-card, .ski-pass-section details { border: 1px solid var(--line); }
-.ski-pass-card { margin-top: .95rem; font-size: .86rem; }
+.ski-pass-card { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; margin-top: .95rem; padding: .7rem .8rem; line-height: 1.45; background: var(--paper); border: 1px solid var(--line); font-size: .86rem; }
+.ski-pass-card > span { color: var(--muted); }
+.ski-pass-card strong { display: inline-flex; align-items: center; gap: .25rem; text-wrap: pretty; }
+.ski-pass-card:hover strong, .ski-pass-card:focus-visible strong { text-decoration: underline; text-underline-offset: .16em; }
+.ski-pass-card svg { flex: none; }
+.ski-pass-section details { border: 1px solid var(--line); }
 .ski-pass-section { min-width: 0; }
-:is(.ski-pass-card, .ski-pass-section) summary {
+.ski-pass-section summary {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
   gap: .25rem .75rem; background: var(--paper); cursor: pointer; list-style: none;
-  padding: .8rem; line-height: 1.4;
+  padding: 1.1rem; line-height: 1.4;
 }
-:is(.ski-pass-card, .ski-pass-section) summary::-webkit-details-marker { display: none; }
-:is(.ski-pass-card, .ski-pass-section) summary:hover { background: #eaf0e5; }
-:is(.ski-pass-card, .ski-pass-section) summary svg { grid-area: 1 / 2 / 3; transform: rotate(90deg); }
-:is(.ski-pass-card, .ski-pass-section details)[open] summary svg { transform: rotate(-90deg); }
-.ski-pass-card summary > span { color: var(--muted); }
-.ski-pass-section summary { padding: 1.1rem; }
+.ski-pass-section summary::-webkit-details-marker { display: none; }
+.ski-pass-section summary:hover { background: #eaf0e5; }
+.ski-pass-section summary svg { grid-area: 1 / 2 / 3; transform: rotate(90deg); }
+.ski-pass-section details[open] summary svg { transform: rotate(-90deg); }
 .ski-pass-section summary h2 { font-size: clamp(1.35rem, 3vw, 2rem); }
 .ski-pass-section summary strong { font-size: .96rem; }
 .ski-pass-content { padding: .65rem 1rem 1rem; min-width: 0; }
 .ski-pass-content h3 { margin: 1.4rem 0 .6rem; }
-.ski-pass-content .text-link, .ski-preview .text-link { white-space: normal; }
-.ski-preview { padding: .75rem; }
-.ski-preview dl, .ski-preview dd { margin: 0; }
-.ski-preview > small { display: block; color: var(--muted); margin-bottom: .4rem; }
-.ski-preview dl > div { display: flex; justify-content: space-between; gap: .45rem; line-height: 1.4; }
-.ski-preview dl > div + div { border-top: 1px solid var(--line); padding-top: .5rem; margin-top: .5rem; }
-.ski-preview small { display: block; color: var(--muted); font-size: .8rem; }
-.ski-preview dd { flex-shrink: 0; font-weight: 700; }
-.ski-preview .text-link { display: inline-flex; align-items: center; gap: .35rem; margin-top: .7rem; font-size: .84rem; }
+.ski-pass-content .text-link { white-space: normal; }
 .ski-pass-date, .ski-pass-note { margin: .55rem 0 .75rem; color: var(--muted); font-size: .9rem; }
 .ski-table-wrap { max-width: 100%; overflow-x: auto; margin: .75rem 0; border: 1px solid var(--line); }
 .ski-table-wrap td span { display: none; }

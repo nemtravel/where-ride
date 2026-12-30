@@ -18,20 +18,15 @@ function resortSkiPrice(resort) {
   return skiPrice(price) + ' ' + unit;
 }
 
-function skiPassSummary(resort, label, compact = false) {
-  const title = compact ? '<span>' + esc(label) + '</span>' : '<h2>' + esc(label) + '</h2>';
-  return '<summary>' + title + '<strong>' + esc(resortSkiPrice(resort)) + '</strong>' + icon('right', 19) + '</summary>';
+function skiPassCard(resort) {
+  const label = skiPasses[resort.slug]?.label || 'Ски-пасс';
+  const price = resortSkiPrice(resort);
+  return '<a class="ski-pass-card" href="' + resortPath(resort.slug) + skiPassAnchor + '" aria-label="' +
+    esc([resort.name, label, price].join(' · ')) + '"><span>' + esc(label) + '</span><strong>' + esc(price) + icon('right', 16) + '</strong></a>';
 }
 
-function skiPassCard(resort) {
-  const pass = skiPasses[resort.slug] || {};
-  const sample = (pass.rows || []).slice(0, 3);
-  const preview = sample.length ? (pass.rows.some(row => row[3] != null) ? '<small>Взрослый тариф</small>' : '') + '<dl>' + sample.map(([name, period, adult]) =>
-    '<div><dt>' + esc(name) + '<small>' + esc(period) + '</small></dt><dd>' + esc(skiPrice(adult)) + '</dd></div>'
-  ).join('') + '</dl>' : '<p>' + esc(pass.note || 'Стоимость уточняйте у оператора.') + '</p>';
-  return '<details class="ski-pass-card">' + skiPassSummary(resort, pass.label || 'Ски-пасс', true) +
-    '<div class="ski-preview">' + preview + '<a class="text-link" href="' + resortPath(resort.slug) + skiPassAnchor +
-    '">Все тарифы и условия' + icon('right',15) + '</a></div></details>';
+function skiPassSummary(resort, label) {
+  return '<summary><h2>' + esc(label) + '</h2><strong>' + esc(resortSkiPrice(resort)) + '</strong>' + icon('right', 19) + '</summary>';
 }
 
 function skiTariffTable(rows, caption, childLabel) {

@@ -32,12 +32,21 @@ test('resort pages show six facts without source lists, cards keep just distance
   }
 });
 
-test('price accordions retain full tariffs and deep links for every resort', async () => {
-  const home = await read('/');
-  assert.equal((home.match(/<details class="ski-pass-card">/g) || []).length, resorts.length + cityResorts.length);
+test('every result links its price to its own full tariff accordion', async () => {
+  for (const listing of ['/', '/goroda', '/goroda?city=novosibirsk']) {
+    const html = await read(listing);
+    assert.doesNotMatch(html, /<details class="ski-pass-card"|class="ski-preview"/);
+    const cards = [...html.matchAll(/data-card="([^"]+)">([\s\S]*?)<\/article>/g)];
+    assert.ok(cards.length > 0);
+    if (listing === '/') assert.equal(cards.length, resorts.length + cityResorts.length);
+    for (const [, slug, card] of cards) {
+      const links = [...card.matchAll(/<a class="ski-pass-card" href="([^"]+)"[^>]*><span>[^<]+<\/span><strong>[^<]+/g)];
+      assert.equal(links.length, 1, slug);
+      assert.equal(links[0][1], resortPath(slug) + '#ski-pass', slug);
+    }
+  }
   for (const {slug} of [...resorts, ...cityResorts]) {
     const path = resortPath(slug);
-    assert.ok(home.includes('href="' + path + '#ski-pass"'), slug);
     const page = await read(path);
     assert.match(page, /id="ski-pass"><details><summary><h2>Цены на/);
     assert.match(page, /class="detail-aside".*?data-compare-resort="/);
